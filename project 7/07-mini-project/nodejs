@@ -1,0 +1,452 @@
+import fs from "node:fs";
+import path from "node:path";
+
+console.log("");
+console.log("==========================================");
+console.log("       NODECRAFT CSV → JSON ENGINE");
+console.log("==========================================");
+console.log("");
+
+const projectDirectory = process.cwd();
+
+console.log(
+    "Project directory:",
+    projectDirectory
+);
+
+console.log("");
+
+/*
+=========================================================
+ FIND CSV FILES
+=========================================================
+*/
+
+let csvFiles = [];
+
+try {
+
+    csvFiles =
+        fs.readdirSync(
+            projectDirectory
+        )
+        .filter(
+            file =>
+                file
+                    .toLowerCase()
+                    .endsWith(".csv")
+        );
+
+}
+
+catch (error) {
+
+    console.error(
+        "Could not read project directory:",
+        error.message
+    );
+
+    process.exit(1);
+}
+
+
+/*
+=========================================================
+ CHECK CSV FILE
+=========================================================
+*/
+
+if (csvFiles.length === 0) {
+
+    console.log(
+        "No CSV file found in the Node.js project."
+    );
+
+    console.log("");
+
+    console.log(
+        "Upload your CSV file into the Node.js project"
+    );
+
+    console.log(
+        "and run this Node.js tab again."
+    );
+
+    console.log("");
+
+    process.exit(0);
+}
+
+
+console.log(
+    "CSV files found:"
+);
+
+csvFiles.forEach(
+    (file, index) => {
+
+        console.log(
+            `${index + 1}. ${file}`
+        );
+
+    }
+);
+
+console.log("");
+
+
+/*
+=========================================================
+ SELECT FIRST CSV
+=========================================================
+*/
+
+const csvFileName =
+    csvFiles[0];
+
+const csvPath =
+    path.join(
+        projectDirectory,
+        csvFileName
+    );
+
+
+console.log(
+    "Reading:",
+    csvFileName
+);
+
+console.log("");
+
+
+/*
+=========================================================
+ READ FILE
+=========================================================
+*/
+
+let csvText;
+
+try {
+
+    csvText =
+        fs.readFileSync(
+            csvPath,
+            "utf8"
+        );
+
+}
+
+catch (error) {
+
+    console.error(
+        "Could not read CSV:",
+        error.message
+    );
+
+    process.exit(1);
+}
+
+
+/*
+=========================================================
+ CSV PARSER
+=========================================================
+*/
+
+function parseCSV(text) {
+
+    const rows = [];
+
+    let row = [];
+
+    let value = "";
+
+    let insideQuotes = false;
+
+
+    const source =
+        text.replace(
+            /^\uFEFF/,
+            ""
+        );
+
+
+    for (
+        let i = 0;
+        i < source.length;
+        i++
+    ) {
+
+        const char =
+            source[i];
+
+
+        if (char === '"') {
+
+            if (
+                insideQuotes &&
+                source[i + 1] === '"'
+            ) {
+
+                value += '"';
+
+                i++;
+
+            }
+
+            else {
+
+                insideQuotes =
+                    !insideQuotes;
+
+            }
+
+            continue;
+        }
+
+
+        if (
+            char === "," &&
+            !insideQuotes
+        ) {
+
+            row.push(value);
+
+            value = "";
+
+            continue;
+        }
+
+
+        if (
+            (
+                char === "\n" ||
+                char === "\r"
+            ) &&
+            !insideQuotes
+        ) {
+
+            if (
+                char === "\r" &&
+                source[i + 1] === "\n"
+            ) {
+
+                i++;
+
+            }
+
+
+            row.push(value);
+
+            value = "";
+
+
+            if (
+                row.some(
+                    cell =>
+                        cell.trim() !== ""
+                )
+            ) {
+
+                rows.push(row);
+
+            }
+
+
+            row = [];
+
+            continue;
+        }
+
+
+        value += char;
+
+    }
+
+
+    if (
+        value.length > 0 ||
+        row.length > 0
+    ) {
+
+        row.push(value);
+
+    }
+
+
+    if (
+        row.some(
+            cell =>
+                cell.trim() !== ""
+        )
+    ) {
+
+        rows.push(row);
+
+    }
+
+
+    return rows;
+}
+
+
+/*
+=========================================================
+ CONVERT CSV → JSON
+=========================================================
+*/
+
+function convertCSVToJSON(
+    text
+) {
+
+    const rows =
+        parseCSV(text);
+
+
+    if (
+        rows.length < 2
+    ) {
+
+        throw new Error(
+            "CSV requires a header and at least one data row."
+        );
+
+    }
+
+
+    const headers =
+        rows[0].map(
+            header =>
+                header.trim()
+        );
+
+
+    if (
+        headers.length === 0
+    ) {
+
+        throw new Error(
+            "CSV header is empty."
+        );
+
+    }
+
+
+    const result = [];
+
+
+    for (
+        let i = 1;
+        i < rows.length;
+        i++
+    ) {
+
+        const row =
+            {};
+
+
+        headers.forEach(
+            (
+                header,
+                index
+            ) => {
+
+                row[header] =
+                    rows[i][index] !== undefined
+                        ? rows[i][index].trim()
+                        : "";
+
+            }
+        );
+
+
+        result.push(row);
+
+    }
+
+
+    return result;
+}
+
+
+/*
+=========================================================
+ CONVERT
+=========================================================
+*/
+
+let jsonData;
+
+try {
+
+    jsonData =
+        convertCSVToJSON(
+            csvText
+        );
+
+}
+
+catch (error) {
+
+    console.error(
+        "CONVERSION ERROR:",
+        error.message
+    );
+
+    process.exit(1);
+}
+
+
+/*
+=========================================================
+ DISPLAY RESULT
+=========================================================
+*/
+
+console.log(
+    "HTTP-style status: 200"
+);
+
+console.log(
+    "CSV status: SUCCESS"
+);
+
+console.log(
+    "Columns:",
+    jsonData.length > 0
+        ? Object.keys(
+            jsonData[0]
+        ).length
+        : 0
+);
+
+console.log(
+    "Records:",
+    jsonData.length
+);
+
+console.log("");
+
+console.log(
+    "=============== JSON OUTPUT ==============="
+);
+
+console.log(
+    JSON.stringify(
+        jsonData,
+        null,
+        2
+    )
+);
+
+console.log(
+    "============================================"
+);
+
+console.log("");
+
+console.log(
+    "SUCCESS — CSV converted to JSON."
+);

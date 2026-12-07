@@ -1,0 +1,1356 @@
+"use strict";
+
+/*
+=========================================================
+ NODECRAFT LAB
+ CSV → JSON CONVERTER
+ Browser JavaScript
+=========================================================
+*/
+
+
+/* =====================================================
+   APPLICATION STATE
+===================================================== */
+
+let currentFile = null;
+
+let currentCSVText = "";
+
+let currentJSONData = [];
+
+
+/* =====================================================
+   ELEMENTS
+===================================================== */
+
+const fileInput =
+    document.getElementById("fileInput");
+
+const chooseFileBtn =
+    document.getElementById("chooseFileBtn");
+
+const dropZone =
+    document.getElementById("dropZone");
+
+const message =
+    document.getElementById("message");
+
+const fileInfo =
+    document.getElementById("fileInfo");
+
+const actions =
+    document.getElementById("actions");
+
+const csvSection =
+    document.getElementById("csvSection");
+
+const jsonSection =
+    document.getElementById("jsonSection");
+
+const fileName =
+    document.getElementById("fileName");
+
+const fileSize =
+    document.getElementById("fileSize");
+
+const sizeStat =
+    document.getElementById("sizeStat");
+
+const columnCount =
+    document.getElementById("columnCount");
+
+const rowCount =
+    document.getElementById("rowCount");
+
+const conversionStatus =
+    document.getElementById("conversionStatus");
+
+const recordCount =
+    document.getElementById("recordCount");
+
+const csvTableContainer =
+    document.getElementById("csvTableContainer");
+
+const jsonOutput =
+    document.getElementById("jsonOutput");
+
+const previewJsonBtn =
+    document.getElementById("previewJsonBtn");
+
+const downloadJsonBtn =
+    document.getElementById("downloadJsonBtn");
+
+const copyJsonBtn =
+    document.getElementById("copyJsonBtn");
+
+const copyJsonTopBtn =
+    document.getElementById("copyJsonTopBtn");
+
+const copyCsvBtn =
+    document.getElementById("copyCsvBtn");
+
+const clearBtn =
+    document.getElementById("clearBtn");
+
+
+/* =====================================================
+   FILE PICKER
+===================================================== */
+
+chooseFileBtn.addEventListener(
+    "click",
+    function () {
+
+        fileInput.click();
+
+    }
+);
+
+
+fileInput.addEventListener(
+    "change",
+    function (event) {
+
+        const file =
+            event.target.files[0];
+
+        if (file) {
+
+            processFile(file);
+
+        }
+
+    }
+);
+
+
+/* =====================================================
+   DRAG & DROP
+===================================================== */
+
+dropZone.addEventListener(
+    "dragover",
+    function (event) {
+
+        event.preventDefault();
+
+        dropZone.classList.add(
+            "dragover"
+        );
+
+    }
+);
+
+
+dropZone.addEventListener(
+    "dragleave",
+    function () {
+
+        dropZone.classList.remove(
+            "dragover"
+        );
+
+    }
+);
+
+
+dropZone.addEventListener(
+    "drop",
+    function (event) {
+
+        event.preventDefault();
+
+        dropZone.classList.remove(
+            "dragover"
+        );
+
+        const file =
+            event.dataTransfer.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        processFile(file);
+
+    }
+);
+
+
+/* =====================================================
+   PROCESS CSV FILE
+===================================================== */
+
+function processFile(file) {
+
+    if (
+        !file.name
+            .toLowerCase()
+            .endsWith(".csv")
+    ) {
+
+        showMessage(
+            "Please upload a CSV file.",
+            true
+        );
+
+        return;
+    }
+
+
+    currentFile = file;
+
+
+    const reader =
+        new FileReader();
+
+
+    reader.onload =
+        function (event) {
+
+            try {
+
+                currentCSVText =
+                    String(
+                        event.target.result
+                    );
+
+
+                currentJSONData =
+                    convertCSVToJSON(
+                        currentCSVText
+                    );
+
+
+                if (
+                    currentJSONData.length === 0
+                ) {
+
+                    throw new Error(
+                        "CSV contains no data rows."
+                    );
+
+                }
+
+
+                displayFileInformation();
+
+                displayCSVPreview();
+
+                displayJSONPreview();
+
+                showSections();
+
+
+                conversionStatus.textContent =
+                    "SUCCESS";
+
+
+                showMessage(
+                    "CSV successfully converted to JSON."
+                );
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Conversion error:",
+                    error
+                );
+
+
+                conversionStatus.textContent =
+                    "ERROR";
+
+
+                showMessage(
+                    "Conversion error: " +
+                    error.message,
+                    true
+                );
+
+            }
+
+        };
+
+
+    reader.onerror =
+        function () {
+
+            showMessage(
+                "Could not read the selected file.",
+                true
+            );
+
+        };
+
+
+    reader.readAsText(file);
+
+}
+
+
+/* =====================================================
+   ROBUST CSV PARSER
+   Supports:
+   - commas inside quotes
+   - escaped quotes
+   - multiline quoted values
+   - CRLF / LF
+===================================================== */
+
+function parseCSV(text) {
+
+    const rows = [];
+
+    let row = [];
+
+    let value = "";
+
+    let insideQuotes = false;
+
+
+    const source =
+        text.replace(
+            /^\uFEFF/,
+            ""
+        );
+
+
+    for (
+        let i = 0;
+        i < source.length;
+        i++
+    ) {
+
+        const char =
+            source[i];
+
+
+        if (char === '"') {
+
+            if (
+                insideQuotes &&
+                source[i + 1] === '"'
+            ) {
+
+                value += '"';
+
+                i++;
+
+            }
+
+            else {
+
+                insideQuotes =
+                    !insideQuotes;
+
+            }
+
+            continue;
+        }
+
+
+        if (
+            char === "," &&
+            !insideQuotes
+        ) {
+
+            row.push(value);
+
+            value = "";
+
+            continue;
+        }
+
+
+        if (
+            (
+                char === "\n" ||
+                char === "\r"
+            ) &&
+            !insideQuotes
+        ) {
+
+            if (
+                char === "\r" &&
+                source[i + 1] === "\n"
+            ) {
+
+                i++;
+
+            }
+
+
+            row.push(value);
+
+            value = "";
+
+
+            if (
+                row.some(
+                    cell =>
+                        cell.trim() !== ""
+                )
+            ) {
+
+                rows.push(row);
+
+            }
+
+
+            row = [];
+
+            continue;
+        }
+
+
+        value += char;
+
+    }
+
+
+    // Final cell / row
+
+    if (
+        value.length > 0 ||
+        row.length > 0
+    ) {
+
+        row.push(value);
+
+    }
+
+
+    if (
+        row.some(
+            cell =>
+                cell.trim() !== ""
+        )
+    ) {
+
+        rows.push(row);
+
+    }
+
+
+    return rows;
+}
+
+
+/* =====================================================
+   CSV → JSON
+===================================================== */
+
+function convertCSVToJSON(csvText) {
+
+    const rows =
+        parseCSV(csvText);
+
+
+    if (rows.length < 2) {
+
+        throw new Error(
+            "CSV requires a header and at least one data row."
+        );
+
+    }
+
+
+    let headers =
+        rows[0].map(
+            header =>
+                header.trim()
+        );
+
+
+    if (
+        headers.length === 0 ||
+        headers.some(
+            header =>
+                header === ""
+        )
+    ) {
+
+        throw new Error(
+            "CSV header contains an empty column name."
+        );
+
+    }
+
+
+    // Make duplicate headers unique
+
+    const usedHeaders =
+        new Map();
+
+
+    headers =
+        headers.map(
+            function (header) {
+
+                const count =
+                    usedHeaders.get(
+                        header
+                    ) || 0;
+
+
+                usedHeaders.set(
+                    header,
+                    count + 1
+                );
+
+
+                if (count === 0) {
+
+                    return header;
+
+                }
+
+
+                return (
+                    header +
+                    "_" +
+                    (count + 1)
+                );
+
+            }
+        );
+
+
+    const result = [];
+
+
+    for (
+        let i = 1;
+        i < rows.length;
+        i++
+    ) {
+
+        const values =
+            rows[i];
+
+
+        const object = {};
+
+
+        headers.forEach(
+            function (header, index) {
+
+                object[header] =
+                    values[index] !== undefined
+                        ? values[index].trim()
+                        : "";
+
+            }
+        );
+
+
+        result.push(object);
+
+    }
+
+
+    return result;
+}
+
+
+/* =====================================================
+   FILE INFORMATION
+===================================================== */
+
+function displayFileInformation() {
+
+    fileInfo.classList.remove(
+        "hidden"
+    );
+
+
+    fileName.textContent =
+        currentFile.name;
+
+
+    const formattedSize =
+        formatBytes(
+            currentFile.size
+        );
+
+
+    fileSize.textContent =
+        formattedSize;
+
+
+    sizeStat.textContent =
+        formattedSize;
+
+
+    const parsedRows =
+        parseCSV(
+            currentCSVText
+        );
+
+
+    columnCount.textContent =
+        parsedRows[0]
+            ? parsedRows[0].length
+            : 0;
+
+
+    rowCount.textContent =
+        currentJSONData.length;
+
+
+    recordCount.textContent =
+        currentJSONData.length +
+        " records";
+}
+
+
+/* =====================================================
+   CSV TABLE PREVIEW
+===================================================== */
+
+function displayCSVPreview() {
+
+    csvSection.classList.remove(
+        "hidden"
+    );
+
+
+    if (
+        currentJSONData.length === 0
+    ) {
+
+        csvTableContainer.innerHTML =
+            "<p>No records available.</p>";
+
+        return;
+
+    }
+
+
+    const headers =
+        Object.keys(
+            currentJSONData[0]
+        );
+
+
+    let html =
+        "<table>";
+
+
+    html +=
+        "<thead><tr>";
+
+
+    headers.forEach(
+        function (header) {
+
+            html +=
+                "<th>" +
+                escapeHTML(header) +
+                "</th>";
+
+        }
+    );
+
+
+    html +=
+        "</tr></thead>";
+
+
+    html +=
+        "<tbody>";
+
+
+    currentJSONData.forEach(
+        function (row) {
+
+            html +=
+                "<tr>";
+
+
+            headers.forEach(
+                function (header) {
+
+                    html +=
+                        "<td>" +
+                        escapeHTML(
+                            String(
+                                row[header] ?? ""
+                            )
+                        ) +
+                        "</td>";
+
+                }
+            );
+
+
+            html +=
+                "</tr>";
+
+        }
+    );
+
+
+    html +=
+        "</tbody></table>";
+
+
+    csvTableContainer.innerHTML =
+        html;
+}
+
+
+/* =====================================================
+   JSON PREVIEW
+===================================================== */
+
+function displayJSONPreview() {
+
+    jsonSection.classList.remove(
+        "hidden"
+    );
+
+
+    jsonOutput.textContent =
+        JSON.stringify(
+            currentJSONData,
+            null,
+            2
+        );
+}
+
+
+/* =====================================================
+   SHOW SECTIONS
+===================================================== */
+
+function showSections() {
+
+    actions.classList.remove(
+        "hidden"
+    );
+
+}
+
+
+/* =====================================================
+   PREVIEW JSON
+===================================================== */
+
+previewJsonBtn.addEventListener(
+    "click",
+    function () {
+
+        jsonSection.classList.remove(
+            "hidden"
+        );
+
+
+        jsonSection.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+    }
+);
+
+
+/* =====================================================
+   DOWNLOAD JSON
+===================================================== */
+
+downloadJsonBtn.addEventListener(
+    "click",
+    downloadJSON
+);
+
+
+function downloadJSON() {
+
+    if (
+        !currentJSONData ||
+        currentJSONData.length === 0
+    ) {
+
+        showMessage(
+            "Please upload a CSV file first.",
+            true
+        );
+
+        return;
+
+    }
+
+
+    try {
+
+        const jsonText =
+            JSON.stringify(
+                currentJSONData,
+                null,
+                2
+            );
+
+
+        const filename =
+            createDownloadName(
+                currentFile
+                    ? currentFile.name
+                    : "converted.csv"
+            );
+
+
+        const blob =
+            new Blob(
+                [jsonText],
+                {
+                    type:
+                        "application/json;charset=utf-8"
+                }
+            );
+
+
+        const url =
+            URL.createObjectURL(
+                blob
+            );
+
+
+        const link =
+            document.createElement(
+                "a"
+            );
+
+
+        link.href =
+            url;
+
+
+        link.download =
+            filename;
+
+
+        link.setAttribute(
+            "download",
+            filename
+        );
+
+
+        link.style.position =
+            "fixed";
+
+        link.style.left =
+            "-9999px";
+
+
+        document.body.appendChild(
+            link
+        );
+
+
+        link.click();
+
+
+        setTimeout(
+            function () {
+
+                if (
+                    link.parentNode
+                ) {
+
+                    link.parentNode
+                        .removeChild(link);
+
+                }
+
+
+                URL.revokeObjectURL(
+                    url
+                );
+
+            },
+            1500
+        );
+
+
+        showMessage(
+            "Download requested: " +
+            filename
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Download error:",
+            error
+        );
+
+
+        showMessage(
+            "Download failed: " +
+            error.message,
+            true
+        );
+
+    }
+}
+
+
+/* =====================================================
+   DOWNLOAD FILE NAME
+===================================================== */
+
+function createDownloadName(
+    originalName
+) {
+
+    const baseName =
+        originalName
+            .replace(
+                /\.csv$/i,
+                ""
+            )
+            .replace(
+                /[^a-zA-Z0-9_-]/g,
+                "_"
+            );
+
+
+    return (
+        baseName +
+        ".json"
+    );
+}
+
+
+/* =====================================================
+   COPY JSON
+===================================================== */
+
+copyJsonBtn.addEventListener(
+    "click",
+    copyJSON
+);
+
+
+copyJsonTopBtn.addEventListener(
+    "click",
+    copyJSON
+);
+
+
+async function copyJSON() {
+
+    if (
+        !currentJSONData ||
+        currentJSONData.length === 0
+    ) {
+
+        showMessage(
+            "Nothing to copy. Upload a CSV first.",
+            true
+        );
+
+        return;
+
+    }
+
+
+    const text =
+        JSON.stringify(
+            currentJSONData,
+            null,
+            2
+        );
+
+
+    const success =
+        await copyToClipboard(
+            text
+        );
+
+
+    if (success) {
+
+        showMessage(
+            "JSON copied successfully."
+        );
+
+    }
+
+    else {
+
+        showMessage(
+            "Could not copy JSON.",
+            true
+        );
+
+    }
+}
+
+
+/* =====================================================
+   COPY CSV
+===================================================== */
+
+copyCsvBtn.addEventListener(
+    "click",
+    copyCSV
+);
+
+
+async function copyCSV() {
+
+    if (
+        !currentCSVText ||
+        currentCSVText.trim() === ""
+    ) {
+
+        showMessage(
+            "Nothing to copy. Upload a CSV first.",
+            true
+        );
+
+        return;
+
+    }
+
+
+    const success =
+        await copyToClipboard(
+            currentCSVText
+        );
+
+
+    if (success) {
+
+        showMessage(
+            "CSV copied successfully."
+        );
+
+    }
+
+    else {
+
+        showMessage(
+            "Could not copy CSV.",
+            true
+        );
+
+    }
+}
+
+
+/* =====================================================
+   CLIPBOARD HELPER
+===================================================== */
+
+async function copyToClipboard(
+    text
+) {
+
+    try {
+
+        if (
+            navigator.clipboard &&
+            window.isSecureContext
+        ) {
+
+            await navigator.clipboard.writeText(
+                text
+            );
+
+            return true;
+
+        }
+
+    }
+
+    catch (error) {
+
+        console.warn(
+            "Clipboard API failed:",
+            error
+        );
+
+    }
+
+
+    // Fallback
+
+    try {
+
+        const textarea =
+            document.createElement(
+                "textarea"
+            );
+
+
+        textarea.value =
+            text;
+
+
+        textarea.style.position =
+            "fixed";
+
+        textarea.style.left =
+            "-9999px";
+
+
+        document.body.appendChild(
+            textarea
+        );
+
+
+        textarea.focus();
+
+        textarea.select();
+
+
+        const copied =
+            document.execCommand(
+                "copy"
+            );
+
+
+        document.body.removeChild(
+            textarea
+        );
+
+
+        return copied;
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Clipboard fallback failed:",
+            error
+        );
+
+
+        return false;
+
+    }
+}
+
+
+/* =====================================================
+   CLEAR
+===================================================== */
+
+clearBtn.addEventListener(
+    "click",
+    clearApplication
+);
+
+
+function clearApplication() {
+
+    currentFile = null;
+
+    currentCSVText = "";
+
+    currentJSONData = [];
+
+
+    fileInput.value = "";
+
+
+    fileInfo.classList.add(
+        "hidden"
+    );
+
+
+    actions.classList.add(
+        "hidden"
+    );
+
+
+    csvSection.classList.add(
+        "hidden"
+    );
+
+
+    jsonSection.classList.add(
+        "hidden"
+    );
+
+
+    csvTableContainer.innerHTML =
+        "";
+
+
+    jsonOutput.textContent =
+        "";
+
+
+    columnCount.textContent =
+        "0";
+
+
+    rowCount.textContent =
+        "0";
+
+
+    sizeStat.textContent =
+        "0 B";
+
+
+    fileSize.textContent =
+        "0 B";
+
+
+    recordCount.textContent =
+        "0 records";
+
+
+    conversionStatus.textContent =
+        "READY";
+
+
+    showMessage(
+        "Project cleared."
+    );
+}
+
+
+/* =====================================================
+   MESSAGE
+===================================================== */
+
+function showMessage(
+    text,
+    isError = false
+) {
+
+    message.classList.remove(
+        "hidden"
+    );
+
+
+    message.textContent =
+        text;
+
+
+    if (isError) {
+
+        message.style.color =
+            "#ff8caf";
+
+        message.style.borderColor =
+            "#681437";
+
+    }
+
+    else {
+
+        message.style.color =
+            "#00e5ff";
+
+        message.style.borderColor =
+            "#14516d";
+
+    }
+}
+
+
+/* =====================================================
+   FORMAT FILE SIZE
+===================================================== */
+
+function formatBytes(
+    bytes
+) {
+
+    if (
+        bytes === 0
+    ) {
+
+        return "0 B";
+
+    }
+
+
+    const units =
+        [
+            "B",
+            "KB",
+            "MB",
+            "GB"
+        ];
+
+
+    const index =
+        Math.floor(
+            Math.log(bytes) /
+            Math.log(1024)
+        );
+
+
+    return (
+        Math.round(
+            (
+                bytes /
+                Math.pow(
+                    1024,
+                    index
+                )
+            ) * 100
+        ) / 100
+    ) +
+    " " +
+    units[index];
+}
+
+
+/* =====================================================
+   HTML ESCAPE
+===================================================== */
+
+function escapeHTML(
+    value
+) {
+
+    return String(value)
+        .replace(
+            /&/g,
+            "&amp;"
+        )
+        .replace(
+            /</g,
+            "&lt;"
+        )
+        .replace(
+            />/g,
+            "&gt;"
+        )
+        .replace(
+            /"/g,
+            "&quot;"
+        )
+        .replace(
+            /'/g,
+            "&#039;"
+        );
+}
+
+
+/* =====================================================
+   STARTUP
+===================================================== */
+
+console.log(
+    "NodeCraft CSV → JSON Converter ready."
+);
+
+showMessage(
+    "Ready. Upload a CSV file to begin."
+);

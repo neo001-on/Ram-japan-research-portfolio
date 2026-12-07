@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>NodeCraft CSV → JSON Converter</title>
+
+    <link
+        rel="stylesheet"
+        href="./style.css"
+    >
+</head>
+
+<body>
+
+    <main class="app">
+
+        <!-- HEADER -->
+        <header class="hero">
+
+            <div class="brand">
+                <div class="brand-icon">NC</div>
+
+                <div>
+                    <div class="eyebrow">
+                        NODECRAFT LAB
+                    </div>
+
+                    <h1>
+                        CSV → JSON
+                        <span>Converter</span>
+                    </h1>
+
+                    <p>
+                        Upload, inspect, convert and copy
+                        CSV data directly in your browser.
+                    </p>
+                </div>
+            </div>
+
+            <div class="status-pill">
+                <span class="status-dot"></span>
+                Browser Runtime
+            </div>
+
+        </header>
+
+
+        <!-- UPLOAD CARD -->
+        <section class="card">
+
+            <div
+                id="dropZone"
+                class="drop-zone"
+            >
+
+                <div class="upload-icon">
+                    ↑
+                </div>
+
+                <h2>
+                    Drop your CSV file here
+                </h2>
+
+                <p>
+                    or choose a file from your device
+                </p>
+
+                <button
+                    id="chooseFileBtn"
+                    class="primary-button"
+                    type="button"
+                >
+                    📁 Choose CSV File
+                </button>
+
+                <input
+                    id="fileInput"
+                    type="file"
+                    accept=".csv,text/csv"
+                    hidden
+                >
+
+                <small>
+                    CSV • Comma-separated data
+                </small>
+
+            </div>
+
+        </section>
+
+
+        <!-- MESSAGE -->
+        <div
+            id="message"
+            class="message hidden"
+            role="status"
+        ></div>
+
+
+        <!-- FILE INFORMATION -->
+        <section
+            id="fileInfo"
+            class="card hidden"
+        >
+
+            <div class="file-header">
+
+                <div>
+                    <div class="eyebrow">
+                        LOADED FILE
+                    </div>
+
+                    <h2 id="fileName">
+                        —
+                    </h2>
+                </div>
+
+                <div class="file-size">
+                    <span id="fileSize">0 B</span>
+                </div>
+
+            </div>
+
+
+            <div class="stats-grid">
+
+                <div class="stat">
+                    <span>Columns</span>
+                    <strong id="columnCount">0</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Rows</span>
+                    <strong id="rowCount">0</strong>
+                </div>
+
+                <div class="stat">
+                    <span>File Size</span>
+                    <strong id="sizeStat">0 B</strong>
+                </div>
+
+                <div class="stat">
+                    <span>Status</span>
+                    <strong id="conversionStatus">
+                        READY
+                    </strong>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ACTIONS -->
+        <section
+            id="actions"
+            class="card hidden"
+        >
+
+            <div class="section-title">
+                <div>
+                    <div class="eyebrow">
+                        ACTIONS
+                    </div>
+
+                    <h2>
+                        Work with your data
+                    </h2>
+                </div>
+            </div>
+
+
+            <div class="button-grid">
+
+                <button
+                    id="previewJsonBtn"
+                    class="action-button"
+                    type="button"
+                >
+                    👁 Preview JSON
+                </button>
+
+
+                <button
+                    id="downloadJsonBtn"
+                    class="action-button download"
+                    type="button"
+                >
+                    ↓ Download JSON
+                </button>
+
+
+                <button
+                    id="copyJsonBtn"
+                    class="action-button"
+                    type="button"
+                >
+                    📋 Copy JSON
+                </button>
+
+
+                <button
+                    id="copyCsvBtn"
+                    class="action-button"
+                    type="button"
+                >
+                    📋 Copy CSV
+                </button>
+
+
+                <button
+                    id="clearBtn"
+                    class="action-button danger"
+                    type="button"
+                >
+                    ✕ Clear
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- CSV PREVIEW -->
+        <section
+            id="csvSection"
+            class="card hidden"
+        >
+
+            <div class="section-title">
+
+                <div>
+                    <div class="eyebrow">
+                        SOURCE DATA
+                    </div>
+
+                    <h2>
+                        CSV Preview
+                    </h2>
+                </div>
+
+                <span
+                    id="recordCount"
+                    class="record-count"
+                >
+                    0 records
+                </span>
+
+            </div>
+
+
+            <div
+                id="csvTableContainer"
+                class="table-wrapper"
+            ></div>
+
+        </section>
+
+
+        <!-- JSON PREVIEW -->
+        <section
+            id="jsonSection"
+            class="card hidden"
+        >
+
+            <div class="section-title">
+
+                <div>
+                    <div class="eyebrow">
+                        TRANSFORMED DATA
+                    </div>
+
+                    <h2>
+                        JSON Output
+                    </h2>
+                </div>
+
+                <button
+                    id="copyJsonTopBtn"
+                    class="small-button"
+                    type="button"
+                >
+                    COPY
+                </button>
+
+            </div>
+
+
+            <pre
+                id="jsonOutput"
+                class="json-output"
+            ></pre>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer>
+            NODECRAFT LAB • CSV → JSON CONVERTER
+        </footer>
+
+    </main>
+
+
+    <script src="./script.js"></script>
+
+</body>
+
+</html>
