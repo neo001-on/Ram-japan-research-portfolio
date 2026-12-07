@@ -1,0 +1,688 @@
+cat << 'EOF' > ~/nodecraft-lab/public/arcade.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BITCOIN 8-BIT ARCADE</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pixel-bg: #07070c;
+            --pixel-green: #39ff14;
+            --pixel-red: #ff073a;
+            --pixel-yellow: #ffe600;
+            --pixel-cyan: #00f0ff;
+            --pixel-card: #10101c;
+            --pixel-border: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Press Start 2P', monospace;
+            image-rendering: pixelated;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            min-height: 100vh;
+            background-color: var(--pixel-bg);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: " ";
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%), 
+                        radial-gradient(circle at center, transparent 65%, black 100%);
+            background-size: 100% 4px, 100% 100%;
+            z-index: 999;
+            pointer-events: none;
+        }
+
+        .arcade-box {
+            width: 100%;
+            max-width: 480px;
+            min-height: 100vh;
+            background: var(--pixel-card);
+            border-left: 4px solid var(--pixel-border);
+            border-right: 4px solid var(--pixel-border);
+            padding: 20px 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 18px;
+            line-height: 1.5;
+            color: var(--pixel-yellow);
+            text-shadow: 3px 3px 0px #b25900;
+            margin: 10px 0;
+        }
+
+        .sub-header {
+            font-size: 9px;
+            color: var(--pixel-cyan);
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .audio-toggle, .fs-toggle {
+            background: #000;
+            color: var(--pixel-cyan);
+            border: 2px solid var(--pixel-cyan);
+            font-size: 8px;
+            padding: 6px 8px;
+            cursor: pointer;
+        }
+
+        .btn-8bit {
+            display: block;
+            width: 100%;
+            background: var(--pixel-green);
+            color: #000;
+            border: none;
+            padding: 16px 12px;
+            font-size: 13px;
+            cursor: pointer;
+            text-transform: uppercase;
+            box-shadow: inset -4px -4px 0px #007722, inset 4px 4px 0px #73ff5c, 0 4px 0px #000;
+            margin: 12px 0;
+        }
+
+        .btn-8bit:active {
+            transform: translateY(3px);
+            box-shadow: inset -2px -2px 0px #007722, inset 2px 2px 0px #73ff5c;
+        }
+
+        .btn-red {
+            background: var(--pixel-red);
+            box-shadow: inset -4px -4px 0px #8a001a, inset 4px 4px 0px #ff6685, 0 4px 0px #000;
+            color: #fff;
+        }
+
+        .btn-yellow {
+            background: var(--pixel-yellow);
+            box-shadow: inset -4px -4px 0px #998a00, inset 4px 4px 0px #fff473, 0 4px 0px #000;
+        }
+
+        .setting-row {
+            background: #000;
+            border: 2px solid #333;
+            padding: 12px;
+            margin: 10px 0;
+            text-align: left;
+        }
+
+        .setting-label {
+            font-size: 9px;
+            color: var(--pixel-cyan);
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .pixel-input {
+            width: 100%;
+            background: #111;
+            border: 2px solid #555;
+            color: var(--pixel-yellow);
+            padding: 10px;
+            font-size: 11px;
+            outline: none;
+        }
+
+        .hud-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .hud-item {
+            background: #000;
+            border: 2px solid #333;
+            padding: 10px;
+            font-size: 9px;
+        }
+
+        .hud-title {
+            color: #888;
+            font-size: 8px;
+            margin-bottom: 4px;
+        }
+
+        .hud-val {
+            color: var(--pixel-yellow);
+            font-size: 13px;
+        }
+
+        .price-banner {
+            background: #000;
+            border: 3px solid var(--pixel-cyan);
+            padding: 16px 8px;
+            margin: 10px 0;
+        }
+
+        .inr-price {
+            font-size: 18px;
+            color: #fff;
+            margin-bottom: 6px;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        .usd-price {
+            font-size: 11px;
+            color: #aaa;
+        }
+
+        .movement-badge {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 6px 10px;
+            font-size: 11px;
+            border: 2px solid #fff;
+        }
+
+        .badge-up {
+            background: var(--pixel-green);
+            color: #000;
+            animation: pulse-green 0.4s infinite alternate;
+        }
+
+        .badge-down {
+            background: var(--pixel-red);
+            color: #fff;
+            animation: pulse-red 0.4s infinite alternate;
+        }
+
+        .badge-stable {
+            background: #555;
+            color: #fff;
+        }
+
+        .heartbeat-zone {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #05050d;
+            border: 2px solid #333;
+            padding: 8px 12px;
+            margin-bottom: 10px;
+        }
+
+        .pixel-heart {
+            font-size: 22px;
+            color: var(--pixel-red);
+            transition: transform 0.1s;
+        }
+
+        .beating {
+            transform: scale(1.4);
+            filter: drop-shadow(0 0 10px red);
+        }
+
+        .ekg-canvas {
+            width: 65%;
+            height: 32px;
+            background: #000;
+            border: 1px solid #222;
+        }
+
+        #chartCanvas {
+            width: 100%;
+            height: 200px;
+            background: #000;
+            border: 2px solid #444;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .blink { animation: blinker 0.9s infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+
+        @keyframes pulse-green {
+            from { box-shadow: 0 0 4px var(--pixel-green); }
+            to { box-shadow: 0 0 16px var(--pixel-green); }
+        }
+
+        @keyframes pulse-red {
+            from { box-shadow: 0 0 4px var(--pixel-red); }
+            to { box-shadow: 0 0 16px var(--pixel-red); }
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="arcade-box">
+        <div class="top-bar">
+            <button id="soundBtn" class="audio-toggle" onclick="toggleAudio()">SFX: ON</button>
+            <button class="fs-toggle" onclick="toggleFullscreen()">⛶ FULLSCREEN</button>
+        </div>
+
+        <div id="screenStart">
+            <h1>BITCOIN 8-BIT<br>ARCADE</h1>
+            <div class="sub-header">SUCCESS SECRETS WITH ALEX</div>
+            <div style="font-size: 65px; margin: 30px 0; filter: drop-shadow(0 0 14px gold);">🪙</div>
+            <p style="font-size: 11px; color: #888; line-height: 2;">
+                AI AUTOMATION MISSION<br>
+                PILOT: <span style="color: var(--pixel-cyan);">RAM</span>
+            </p>
+            <div class="blink" style="margin: 30px 0; font-size: 14px; color: var(--pixel-green);">
+                INSERT COIN
+            </div>
+            <button class="btn-8bit" onclick="goToConfig()">PRESS START</button>
+        </div>
+
+        <div id="screenConfig" class="hidden">
+            <h1>SELECT MISSION</h1>
+            <div class="sub-header">CONFIGURE TIMERS & CYCLES</div>
+            <div class="setting-row">
+                <span class="setting-label">⏱️ INTERVAL DELAY:</span>
+                <select id="intervalSelect" class="pixel-input">
+                    <option value="1000">1000 MS (1 SECOND)</option>
+                    <option value="2000">2000 MS (2 SECONDS)</option>
+                    <option value="5000" selected>5000 MS (5 SECONDS)</option>
+                    <option value="10000">10000 MS (10 SECONDS)</option>
+                    <option value="30000">30000 MS (30 SECONDS)</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">🔄 TOTAL RUN CYCLES:</span>
+                <select id="cyclesSelect" class="pixel-input">
+                    <option value="5" selected>5 CYCLES</option>
+                    <option value="10">10 CYCLES</option>
+                    <option value="20">20 CYCLES</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">💱 CONVERSION PAIR:</span>
+                <div style="font-size: 11px; color: var(--pixel-yellow);">BTC / INR + USD</div>
+            </div>
+            <button class="btn-8bit" onclick="startMission()">🚀 LAUNCH MISSION</button>
+        </div>
+
+        <div id="screenArena" class="hidden">
+            <div class="hud-grid">
+                <div class="hud-item">
+                    <div class="hud-title">CYCLE</div>
+                    <div class="hud-val" id="hudCycle">0 / 0</div>
+                </div>
+                <div class="hud-item">
+                    <div class="hud-title">NEXT TICK</div>
+                    <div class="hud-val" id="hudCountdown">0.0s</div>
+                </div>
+            </div>
+
+            <div class="price-banner">
+                <div style="font-size: 10px; color: var(--pixel-cyan); margin-bottom: 8px;">LIVE BITCOIN RATE</div>
+                <div class="inr-price" id="displayINR">₹ --,---.--</div>
+                <div class="usd-price" id="displayUSD">$ --,---.--</div>
+                <div>
+                    <span id="movementBadge" class="movement-badge badge-stable">READY</span>
+                </div>
+            </div>
+
+            <div class="heartbeat-zone">
+                <div class="pixel-heart" id="pixelHeart">❤️</div>
+                <canvas id="ekgCanvas" class="ekg-canvas"></canvas>
+                <div style="font-size: 9px; color: var(--pixel-yellow);">PULSE: OK</div>
+            </div>
+
+            <canvas id="chartCanvas"></canvas>
+            <div style="font-size: 8px; color: #777;">AUTOMATING TO CSV DATABASE...</div>
+        </div>
+
+        <div id="screenVictory" class="hidden">
+            <h1 style="color: var(--pixel-green);">MISSION<br>COMPLETED!</h1>
+            <div class="sub-header">DATA LOGGED SUCCESSFULLY</div>
+            <div style="font-size: 55px; margin: 25px 0;">🏆</div>
+            <div class="setting-row" style="font-size: 10px; line-height: 2;">
+                <div>STATUS: <span style="color: var(--pixel-green);">100% CAPTURED</span></div>
+                <div>TOTAL RECORDS: <span id="summaryRecords" style="color: var(--pixel-yellow);">0</span></div>
+                <div>FINAL INR: <span id="summaryFinalINR" style="color: var(--pixel-cyan);">₹0.00</span></div>
+            </div>
+            <button class="btn-8bit btn-yellow" onclick="downloadCSV()">💾 DOWNLOAD .CSV FILE</button>
+            <button class="btn-8bit btn-red" onclick="resetToTitle()">🔄 PLAY AGAIN</button>
+        </div>
+
+        <div style="font-size: 8px; color: #555; margin-top: 10px;">
+            NODECRAFT ARCADE ENGINE // VIBE CODING
+        </div>
+    </div>
+
+    <script>
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleAudio() {
+            isMuted = !isMuted;
+            document.getElementById('soundBtn').textContent = isMuted ? 'SFX: OFF' : 'SFX: ON';
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function playTone(freq, type, duration, delay = 0, volume = 0.12) {
+            if (isMuted) return;
+            initAudio();
+            setTimeout(() => {
+                try {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch(e) {}
+            }, delay * 1000);
+        }
+
+        function playCoinSound() {
+            playTone(987.77, 'square', 0.08, 0, 0.15);
+            playTone(1318.51, 'square', 0.28, 0.08, 0.15);
+        }
+
+        function playUpSound() {
+            playTone(440, 'square', 0.06, 0, 0.12);
+            playTone(554.37, 'square', 0.06, 0.06, 0.12);
+            playTone(659.25, 'square', 0.12, 0.12, 0.12);
+        }
+
+        function playDownSound() {
+            playTone(330, 'sawtooth', 0.08, 0, 0.15);
+            playTone(220, 'sawtooth', 0.18, 0.08, 0.15);
+        }
+
+        function playHeartbeatSound() {
+            playTone(110, 'triangle', 0.05, 0, 0.2);
+            playTone(85, 'triangle', 0.08, 0.07, 0.25);
+        }
+
+        function playVictorySound() {
+            playTone(523.25, 'square', 0.1, 0.0, 0.15);
+            playTone(659.25, 'square', 0.1, 0.1, 0.15);
+            playTone(783.99, 'square', 0.1, 0.2, 0.15);
+            playTone(1046.50, 'square', 0.35, 0.3, 0.18);
+        }
+
+        let configInterval = 5000;
+        let configCycles = 5;
+        let currentCycle = 0;
+        let isRunning = false;
+        let countdownTimer = null;
+        let previousINR = null;
+        const historicalRecords = [];
+        const priceHistory = [];
+
+        const inrFormat = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+        const usdFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+
+        function showScreen(screenId) {
+            ['screenStart', 'screenConfig', 'screenArena', 'screenVictory'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function goToConfig() {
+            initAudio();
+            playCoinSound();
+            showScreen('screenConfig');
+        }
+
+        function resetToTitle() {
+            playCoinSound();
+            showScreen('screenStart');
+        }
+
+        const ekgCanvas = document.getElementById('ekgCanvas');
+        const ekgCtx = ekgCanvas.getContext('2d');
+        ekgCanvas.width = 180;
+        ekgCanvas.height = 34;
+        let ekgX = 0;
+
+        function triggerHeartbeatPulse() {
+            const heart = document.getElementById('pixelHeart');
+            heart.classList.add('beating');
+            playHeartbeatSound();
+            setTimeout(() => heart.classList.remove('beating'), 180);
+
+            ekgCtx.strokeStyle = '#39ff14';
+            ekgCtx.lineWidth = 2;
+            ekgCtx.beginPath();
+            ekgCtx.moveTo(ekgX, 17);
+            ekgCtx.lineTo(ekgX + 4, 3);
+            ekgCtx.lineTo(ekgX + 8, 31);
+            ekgCtx.lineTo(ekgX + 12, 17);
+            ekgCtx.stroke();
+            ekgX = (ekgX + 16) % ekgCanvas.width;
+            if (ekgX === 0) ekgCtx.clearRect(0, 0, ekgCanvas.width, ekgCanvas.height);
+        }
+
+        const chartCanvas = document.getElementById('chartCanvas');
+        const chartCtx = chartCanvas.getContext('2d');
+        chartCanvas.width = 320;
+        chartCanvas.height = 200;
+
+        function render8BitChart() {
+            chartCtx.fillStyle = '#05050d';
+            chartCtx.fillRect(0, 0, chartCanvas.width, chartCanvas.height);
+
+            chartCtx.strokeStyle = '#1b1b2f';
+            chartCtx.lineWidth = 1;
+            for (let x = 0; x < chartCanvas.width; x += 20) {
+                chartCtx.beginPath(); chartCtx.moveTo(x, 0); chartCtx.lineTo(x, chartCanvas.height); chartCtx.stroke();
+            }
+            for (let y = 0; y < chartCanvas.height; y += 20) {
+                chartCtx.beginPath(); chartCtx.moveTo(0, y); chartCtx.lineTo(chartCanvas.width, y); chartCtx.stroke();
+            }
+
+            if (priceHistory.length < 2) return;
+
+            const min = Math.min(...priceHistory);
+            const max = Math.max(...priceHistory);
+            const range = max - min || 1;
+            const stepX = chartCanvas.width / (configCycles - 1 || 1);
+
+            chartCtx.lineWidth = 3;
+            chartCtx.beginPath();
+            priceHistory.forEach((price, i) => {
+                const x = i * stepX;
+                const normalizedY = (price - min) / range;
+                const y = chartCanvas.height - 25 - (normalizedY * (chartCanvas.height - 50));
+                if (i === 0) chartCtx.moveTo(x, y);
+                else chartCtx.lineTo(x, y);
+            });
+            chartCtx.strokeStyle = '#00f0ff';
+            chartCtx.stroke();
+
+            priceHistory.forEach((price, i) => {
+                const x = i * stepX;
+                const normalizedY = (price - min) / range;
+                const y = chartCanvas.height - 25 - (normalizedY * (chartCanvas.height - 50));
+                const isUp = i > 0 && priceHistory[i] >= priceHistory[i - 1];
+                chartCtx.fillStyle = isUp ? '#39ff14' : '#ff073a';
+                chartCtx.fillRect(x - 4, y - 4, 8, 8);
+            });
+        }
+
+        async function fetchLiveRates() {
+            try {
+                const [inrRes, usdRes] = await Promise.all([
+                    fetch('https://api.coinbase.com/v2/prices/BTC-INR/spot'),
+                    fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot')
+                ]);
+                if (inrRes.ok && usdRes.ok) {
+                    const inrData = await inrRes.json();
+                    const usdData = await usdRes.json();
+                    return { inr: parseFloat(inrData.data.amount), usd: parseFloat(usdData.data.amount) };
+                }
+            } catch (e) {}
+
+            const bRes = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT');
+            const bJson = await bRes.json();
+            const usd = parseFloat(bJson.price);
+            return { inr: usd * 87.25, usd: usd };
+        }
+
+        async function startMission() {
+            initAudio();
+            playCoinSound();
+            configInterval = parseInt(document.getElementById('intervalSelect').value) || 5000;
+            configCycles = parseInt(document.getElementById('cyclesSelect').value) || 5;
+
+            currentCycle = 0;
+            historicalRecords.length = 0;
+            priceHistory.length = 0;
+            previousINR = null;
+            isRunning = true;
+
+            showScreen('screenArena');
+            render8BitChart();
+            executeNextCycle();
+        }
+
+        async function executeNextCycle() {
+            if (!isRunning) return;
+            currentCycle++;
+            document.getElementById('hudCycle').textContent = `${currentCycle} / ${configCycles}`;
+            triggerHeartbeatPulse();
+
+            try {
+                const data = await fetchLiveRates();
+                priceHistory.push(data.inr);
+
+                let change = 0;
+                let status = 'INITIAL';
+                const badge = document.getElementById('movementBadge');
+
+                if (previousINR !== null) {
+                    change = data.inr - previousINR;
+                    if (change > 0) {
+                        status = '▲ UP';
+                        badge.className = 'movement-badge badge-up';
+                        badge.textContent = `▲ UP (+${inrFormat.format(change)})`;
+                        playUpSound();
+                    } else if (change < 0) {
+                        status = '▼ DOWN';
+                        badge.className = 'movement-badge badge-down';
+                        badge.textContent = `▼ DOWN (${inrFormat.format(change)})`;
+                        playDownSound();
+                    } else {
+                        status = '= STABLE';
+                        badge.className = 'movement-badge badge-stable';
+                        badge.textContent = `= STABLE (₹0.00)`;
+                    }
+                } else {
+                    badge.className = 'movement-badge badge-stable';
+                    badge.textContent = `INITIAL VALUE`;
+                }
+                previousINR = data.inr;
+
+                document.getElementById('displayINR').textContent = inrFormat.format(data.inr);
+                document.getElementById('displayUSD').textContent = usdFormat.format(data.usd);
+
+                const now = new Date();
+                historicalRecords.push({
+                    cycle: currentCycle,
+                    timestamp: now.getTime(),
+                    timeIST: now.toLocaleTimeString('en-IN'),
+                    dateIST: now.toLocaleDateString('en-IN'),
+                    asset: 'Bitcoin (BTC)',
+                    inr: data.inr.toFixed(2),
+                    usd: data.usd.toFixed(2),
+                    change: change.toFixed(2),
+                    status: status
+                });
+
+                render8BitChart();
+            } catch (err) {}
+
+            if (currentCycle >= configCycles) {
+                finishMission();
+            } else {
+                startCountdown(configInterval);
+            }
+        }
+
+        function startCountdown(ms) {
+            let remaining = ms;
+            clearInterval(countdownTimer);
+            countdownTimer = setInterval(() => {
+                remaining -= 100;
+                document.getElementById('hudCountdown').textContent = (remaining / 1000).toFixed(1) + 's';
+                if (remaining % 1000 === 0 && remaining > 0) triggerHeartbeatPulse();
+                if (remaining <= 0) {
+                    clearInterval(countdownTimer);
+                    executeNextCycle();
+                }
+            }, 100);
+        }
+
+        function finishMission() {
+            isRunning = false;
+            clearInterval(countdownTimer);
+            playVictorySound();
+            const lastItem = historicalRecords[historicalRecords.length - 1];
+            document.getElementById('summaryRecords').textContent = historicalRecords.length;
+            document.getElementById('summaryFinalINR').textContent = inrFormat.format(lastItem.inr);
+            setTimeout(() => downloadCSV(), 1200);
+            showScreen('screenVictory');
+        }
+
+        function downloadCSV() {
+            playCoinSound();
+            let csv = "Cycle,Timestamp,Date_IST,Time_IST,Asset,Price_INR,Price_USD,Change_INR,Market_Status\n";
+            historicalRecords.forEach(r => {
+                csv += `${r.cycle},${r.timestamp},"${r.dateIST}","${r.timeIST}","${r.asset}",${r.inr},${r.usd},${r.change},"${r.status}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `bitcoin_8bit_history_${Date.now()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
+EOF
