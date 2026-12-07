@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>LifeTime Tracker AI</title>
+
+  <!-- Main stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div id="app">
+
+    <!-- YOUR EXISTING HTML STARTS HERE -->
+<div id="app">
+
+  <!-- =========================================================
+       TOP NAVIGATION
+  ========================================================== -->
+
+  <header class="topbar">
+
+    <div class="brand">
+      <div class="brand-mark">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+
+      <div class="brand-text">
+        <h1>LifeTime Tracker <span>AI</span></h1>
+        <p>PERSONAL TIME INTELLIGENCE SYSTEM</p>
+      </div>
+    </div>
+
+    <div class="system-status">
+      <span class="status-dot"></span>
+      <span id="systemStatus">SYSTEM ONLINE</span>
+    </div>
+
+  </header>
+
+
+  <!-- =========================================================
+       HERO / CURRENT TIME
+  ========================================================== -->
+
+  <section class="hero">
+
+    <div class="hero-main">
+
+      <p class="eyebrow">
+        ACTIVE TIMELINE
+      </p>
+
+      <h2 id="currentDate">
+        Loading date...
+      </h2>
+
+      <div class="live-clock">
+        <span class="clock-indicator"></span>
+        <span id="currentTime">
+          --:--:--
+        </span>
+      </div>
+
+      <p id="timezoneLabel" class="timezone">
+        Local system time
+      </p>
+
+    </div>
+
+    <div class="day-state">
+
+      <div class="day-ring">
+        <div>
+          <strong id="dayProgress">0%</strong>
+          <span>DAY</span>
+        </div>
+      </div>
+
+      <div class="day-state-text">
+        <span id="dayStateBadge" class="state-badge active">
+          ● DAY ACTIVE
+        </span>
+
+        <small id="dayStateDescription">
+          Recording today's timeline
+        </small>
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- =========================================================
+       ACTIVITY INPUT
+  ========================================================== -->
+
+  <section class="panel control-panel">
+
+    <div class="panel-header">
+
+      <div>
+        <p class="eyebrow">01 / DATA CAPTURE</p>
+        <h3>Record Activity</h3>
+      </div>
+
+      <span class="panel-code">
+        LIVE INPUT
+      </span>
+
+    </div>
+
+
+    <div class="input-grid">
+
+      <div class="input-group">
+
+        <label for="activityInput">
+          ACTIVITY
+        </label>
+
+        <input
+          id="activityInput"
+          type="text"
+          maxlength="120"
+          autocomplete="off"
+          placeholder="What are you doing?"
+        >
+
+      </div>
+
+
+      <div class="input-group">
+
+        <label for="noteInput">
+          NOTES
+        </label>
+
+        <input
+          id="noteInput"
+          type="text"
+          maxlength="250"
+          autocomplete="off"
+          placeholder="Optional notes..."
+        >
+
+      </div>
+
+    </div>
+
+
+    <div class="auto-time">
+
+      <div class="auto-time-icon">
+        ⏱
+      </div>
+
+      <div>
+        <strong>
+          TIME IS AUTOMATIC
+        </strong>
+
+        <small>
+          The system records the exact timestamp when you add an activity.
+        </small>
+      </div>
+
+    </div>
+
+
+    <div class="control-actions">
+
+      <button
+        id="addActivityBtn"
+        class="primary-btn"
+        type="button"
+      >
+        <span>＋</span>
+        ADD ACTIVITY
+      </button>
+
+      <button
+        id="clearInputBtn"
+        class="ghost-btn"
+        type="button"
+      >
+        CLEAR
+      </button>
+
+    </div>
+
+  </section>
+
+
+  <!-- =========================================================
+       LIVE METRICS
+  ========================================================== -->
+
+  <section class="metrics">
+
+    <div class="metric-card">
+
+      <div class="metric-icon">
+        ◷
+      </div>
+
+      <div>
+        <small>ACTIVITIES</small>
+        <strong id="activityCount">0</strong>
+      </div>
+
+    </div>
+
+
+    <div class="metric-card">
+
+      <div class="metric-icon">
+        ◈
+      </div>
+
+      <div>
+        <small>TIME LOGGED</small>
+        <strong id="timeLogged">0m</strong>
+      </div>
+
+    </div>
+
+
+    <div class="metric-card">
+
+      <div class="metric-icon">
+        ◎
+      </div>
+
+      <div>
+        <small>CATEGORIES</small>
+        <strong id="categoryCount">0</strong>
+      </div>
+
+    </div>
+
+
+    <div class="metric-card">
+
+      <div class="metric-icon">
+        ◇
+      </div>
+
+      <div>
+        <small>DAY STATUS</small>
+        <strong id="statusText">ACTIVE</strong>
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- =========================================================
+       MAIN DASHBOARD
+  ========================================================== -->
+
+  <main class="dashboard">
+
+
+    <!-- =======================================================
+         TIMELINE
+    ======================================================== -->
+
+    <section class="panel timeline-panel">
+
+      <div class="panel-header">
+
+        <div>
+          <p class="eyebrow">02 / LIVE DATA STREAM</p>
+          <h3>Today's Timeline</h3>
+        </div>
+
+        <span id="timelineCount" class="panel-code">
+          0 RECORDS
+        </span>
+
+      </div>
+
+
+      <div id="timeline" class="timeline">
+
+        <div class="empty-state">
+
+          <div class="empty-icon">
+            ◌
+          </div>
+
+          <h4>
+            No activities recorded
+          </h4>
+
+          <p>
+            Add your first activity to begin today's timeline.
+          </p>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- =======================================================
+         ANALYTICS
+    ======================================================== -->
+
+    <section class="panel analytics-panel">
+
+      <div class="panel-header">
+
+        <div>
+          <p class="eyebrow">03 / TIME DISTRIBUTION</p>
+          <h3>Daily Intelligence</h3>
+        </div>
+
+        <span class="panel-code">
+          LIVE ANALYSIS
+        </span>
+
+      </div>
+
+
+      <div class="chart-wrapper">
+
+        <canvas
+          id="dailyChart"
+          aria-label="Daily activity distribution chart"
+        ></canvas>
+
+        <div id="chartCenter">
+
+          <strong id="chartTotal">
+            0
+          </strong>
+
+          <span>
+            MINUTES
+          </span>
+
+        </div>
+
+      </div>
+
+
+      <div id="legend" class="legend"></div>
+
+    </section>
+
+  </main>
+
+
+  <!-- =========================================================
+       DAILY SUMMARY
+  ========================================================== -->
+
+  <section class="panel summary-panel">
+
+    <div class="panel-header">
+
+      <div>
+        <p class="eyebrow">04 / DAY INTELLIGENCE</p>
+        <h3>Timeline Summary</h3>
+      </div>
+
+      <span class="panel-code">
+        MONITOR ONLY
+      </span>
+
+    </div>
+
+
+    <div class="summary-grid">
+
+      <div class="summary-item">
+
+        <span class="summary-label">
+          FIRST ACTIVITY
+        </span>
+
+        <strong id="firstActivity">
+          —
+        </strong>
+
+      </div>
+
+
+      <div class="summary-item">
+
+        <span class="summary-label">
+          LAST ACTIVITY
+        </span>
+
+        <strong id="lastActivity">
+          —
+        </strong>
+
+      </div>
+
+
+      <div class="summary-item">
+
+        <span class="summary-label">
+          LONGEST SESSION
+        </span>
+
+        <strong id="longestSession">
+          —
+        </strong>
+
+      </div>
+
+
+      <div class="summary-item">
+
+        <span class="summary-label">
+          RECORD DENSITY
+        </span>
+
+        <strong id="recordDensity">
+          —
+        </strong>
+
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- =========================================================
+       ARCHIVE
+  ========================================================== -->
+
+  <section class="panel archive-panel">
+
+    <div class="panel-header">
+
+      <div>
+        <p class="eyebrow">05 / LOCAL ARCHIVE</p>
+        <h3>Daily Data Vault</h3>
+      </div>
+
+      <span
+        id="folderStatus"
+        class="archive-status disconnected"
+      >
+        FOLDER NOT CONNECTED
+      </span>
+
+    </div>
+
+
+    <div class="archive-info">
+
+      <div class="archive-icon">
+        ▣
+      </div>
+
+      <div>
+
+        <strong id="archiveTitle">
+          Connect your LifeTime Tracker folder
+        </strong>
+
+        <p id="archiveDescription">
+          Grant folder permission once. The application can then
+          create date-based archives when supported by your browser.
+        </p>
+
+      </div>
+
+    </div>
+
+
+    <div class="archive-actions">
+
+      <button
+        id="connectFolderBtn"
+        class="secondary-btn"
+        type="button"
+      >
+        📁 CONNECT ARCHIVE FOLDER
+      </button>
+
+
+      <button
+        id="exportNowBtn"
+        class="secondary-btn"
+        type="button"
+      >
+        ↓ EXPORT CURRENT DAY
+      </button>
+
+
+      <button
+        id="downloadCsvBtn"
+        class="secondary-btn"
+        type="button"
+      >
+        ↓ DOWNLOAD CSV
+      </button>
+
+    </div>
+
+  </section>
+
+
+  <!-- =========================================================
+       HISTORY
+  ========================================================== -->
+
+  <section class="panel history-panel">
+
+    <div class="panel-header">
+
+      <div>
+        <p class="eyebrow">06 / ARCHIVED TIMELINE</p>
+        <h3>Previous Days</h3>
+      </div>
+
+      <span
+        id="historyCount"
+        class="panel-code"
+      >
+        0 DAYS
+      </span>
+
+    </div>
+
+
+    <div id="historyList" class="history-list">
+
+      <div class="empty-history">
+        No completed days yet.
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- =========================================================
+       FOOTER
+  ========================================================== -->
+
+  <footer>
+
+    <div>
+
+      <strong>
+        LIFETIME TRACKER AI
+      </strong>
+
+      <span>
+        V2 • PERSONAL TIME INTELLIGENCE
+      </span>
+
+    </div>
+
+
+    <div>
+
+      <span id="lastSaved">
+        Waiting for data...
+      </span>
+
+    </div>
+
+  </footer>
+
+
+  <!-- =========================================================
+       TOAST
+  ========================================================== -->
+
+  <div
+    id="toast"
+    class="toast"
+    role="status"
+    aria-live="polite"
+  >
+    <span id="toastIcon">✓</span>
+    <span id="toastMessage">System ready</span>
+  </div>
+
+
+  <!-- =========================================================
+       CONFIRMATION MODAL
+  ========================================================== -->
+
+  <div
+    id="modalOverlay"
+    class="modal-overlay"
+    aria-hidden="true"
+  >
+
+    <div class="modal">
+
+      <div class="modal-icon">
+        ◈
+      </div>
+
+      <h3 id="modalTitle">
+        Archive Day
+      </h3>
+
+      <p id="modalMessage">
+        Are you sure?
+      </p>
+
+      <div class="modal-actions">
+
+        <button
+          id="modalCancel"
+          class="ghost-btn"
+          type="button"
+        >
+          CANCEL
+        </button>
+
+        <button
+          id="modalConfirm"
+          class="primary-btn"
+          type="button"
+        >
+          CONFIRM
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+  </div>
+
+  <!-- Main JavaScript -->
+  <script src="script.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,3243 @@
+/* ============================================================
+   LIFETIME TRACKER AI — V2
+   PERSONAL TIME INTELLIGENCE SYSTEM
+
+   FEATURES
+   ------------------------------------------------------------
+   • Automatic date/time
+   • Activity recording
+   • Local persistence
+   • Timeline
+   • Activity distribution chart
+   • Daily metrics
+   • CSV export
+   • JSON export
+   • File System Access API archive
+   • Automatic day rollover
+   • Previous-day history
+   • Responsive chart
+   • No external libraries
+============================================================ */
+
+
+/* ============================================================
+   APPLICATION CONSTANTS
+============================================================ */
+
+const STORAGE_KEY = "lifetime_tracker_ai_v2";
+
+const ARCHIVE_HANDLE_KEY = "lifetime_tracker_archive_handle";
+
+const VERSION = "2.0.0";
+
+
+/* ============================================================
+   APPLICATION STATE
+============================================================ */
+
+const state = {
+
+  currentDateKey: getDateKey(new Date()),
+
+  activities: [],
+
+  history: [],
+
+  archiveDirectoryHandle: null,
+
+  initialized: false
+
+};
+
+
+/* ============================================================
+   DOM REFERENCES
+============================================================ */
+
+const $ = (selector) =>
+  document.querySelector(selector);
+
+
+const els = {
+
+  currentDate:
+    $("#currentDate"),
+
+  currentTime:
+    $("#currentTime"),
+
+  timezoneLabel:
+    $("#timezoneLabel"),
+
+  dayProgress:
+    $("#dayProgress"),
+
+  dayRing:
+    $(".day-ring"),
+
+  dayStateBadge:
+    $("#dayStateBadge"),
+
+  dayStateDescription:
+    $("#dayStateDescription"),
+
+  systemStatus:
+    $("#systemStatus"),
+
+  activityInput:
+    $("#activityInput"),
+
+  noteInput:
+    $("#noteInput"),
+
+  addActivityBtn:
+    $("#addActivityBtn"),
+
+  clearInputBtn:
+    $("#clearInputBtn"),
+
+  activityCount:
+    $("#activityCount"),
+
+  timeLogged:
+    $("#timeLogged"),
+
+  categoryCount:
+    $("#categoryCount"),
+
+  statusText:
+    $("#statusText"),
+
+  timelineCount:
+    $("#timelineCount"),
+
+  timeline:
+    $("#timeline"),
+
+  dailyChart:
+    $("#dailyChart"),
+
+  chartTotal:
+    $("#chartTotal"),
+
+  legend:
+    $("#legend"),
+
+  firstActivity:
+    $("#firstActivity"),
+
+  lastActivity:
+    $("#lastActivity"),
+
+  longestSession:
+    $("#longestSession"),
+
+  recordDensity:
+    $("#recordDensity"),
+
+  connectFolderBtn:
+    $("#connectFolderBtn"),
+
+  exportNowBtn:
+    $("#exportNowBtn"),
+
+  downloadCsvBtn:
+    $("#downloadCsvBtn"),
+
+  folderStatus:
+    $("#folderStatus"),
+
+  archiveTitle:
+    $("#archiveTitle"),
+
+  archiveDescription:
+    $("#archiveDescription"),
+
+  historyCount:
+    $("#historyCount"),
+
+  historyList:
+    $("#historyList"),
+
+  lastSaved:
+    $("#lastSaved"),
+
+  toast:
+    $("#toast"),
+
+  toastIcon:
+    $("#toastIcon"),
+
+  toastMessage:
+    $("#toastMessage"),
+
+  modalOverlay:
+    $("#modalOverlay"),
+
+  modalTitle:
+    $("#modalTitle"),
+
+  modalMessage:
+    $("#modalMessage"),
+
+  modalConfirm:
+    $("#modalConfirm"),
+
+  modalCancel:
+    $("#modalCancel")
+
+};
+
+
+/* ============================================================
+   INITIALIZATION
+============================================================ */
+
+document.addEventListener(
+  "DOMContentLoaded",
+  init
+);
+
+
+async function init() {
+
+  loadState();
+
+  bindEvents();
+
+  updateClock();
+
+  renderAll();
+
+  checkForDateChange();
+
+  updateArchiveUI();
+
+  await restoreArchiveHandle();
+
+  state.initialized = true;
+
+  setInterval(
+    updateClock,
+    1000
+  );
+
+  setInterval(
+    checkForDateChange,
+    5000
+  );
+
+  window.addEventListener(
+    "resize",
+    debounce(
+      drawChart,
+      100
+    )
+  );
+
+  document.addEventListener(
+    "visibilitychange",
+    handleVisibilityChange
+  );
+
+  window.addEventListener(
+    "beforeunload",
+    () => saveState()
+  );
+
+  showToast(
+    "LifeTime Tracker AI ready.",
+    "✓"
+  );
+}
+
+
+/* ============================================================
+   EVENT BINDINGS
+============================================================ */
+
+function bindEvents() {
+
+  els.addActivityBtn.addEventListener(
+    "click",
+    addActivity
+  );
+
+
+  els.clearInputBtn.addEventListener(
+    "click",
+    clearInputs
+  );
+
+
+  els.activityInput.addEventListener(
+    "keydown",
+    event => {
+
+      if (
+        event.key === "Enter"
+      ) {
+
+        event.preventDefault();
+
+        addActivity();
+
+      }
+
+    }
+  );
+
+
+  els.noteInput.addEventListener(
+    "keydown",
+    event => {
+
+      if (
+        event.key === "Enter"
+      ) {
+
+        event.preventDefault();
+
+        addActivity();
+
+      }
+
+    }
+  );
+
+
+  els.connectFolderBtn.addEventListener(
+    "click",
+    connectArchiveFolder
+  );
+
+
+  els.exportNowBtn.addEventListener(
+    "click",
+    () =>
+      exportCurrentDay("json")
+  );
+
+
+  els.downloadCsvBtn.addEventListener(
+    "click",
+    () =>
+      exportCurrentDay("csv")
+  );
+
+
+  els.modalCancel.addEventListener(
+    "click",
+    closeModal
+  );
+
+
+  els.modalOverlay.addEventListener(
+    "click",
+    event => {
+
+      if (
+        event.target ===
+        els.modalOverlay
+      ) {
+
+        closeModal();
+
+      }
+
+    }
+  );
+
+}
+
+
+/* ============================================================
+   CLOCK
+============================================================ */
+
+function updateClock() {
+
+  const now =
+    new Date();
+
+
+  const dateKey =
+    getDateKey(now);
+
+
+  if (
+    dateKey !==
+    state.currentDateKey
+  ) {
+
+    handleDayRollover(
+      state.currentDateKey,
+      dateKey
+    );
+
+  }
+
+
+  const dateFormatter =
+    new Intl.DateTimeFormat(
+      undefined,
+      {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric"
+      }
+    );
+
+
+  const timeFormatter =
+    new Intl.DateTimeFormat(
+      undefined,
+      {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }
+    );
+
+
+  els.currentDate.textContent =
+    dateFormatter.format(now);
+
+
+  els.currentTime.textContent =
+    timeFormatter.format(now);
+
+
+  const zone =
+    Intl.DateTimeFormat()
+      .resolvedOptions()
+      .timeZone;
+
+
+  els.timezoneLabel.textContent =
+    `${zone || "Local"} • Automatic system time`;
+
+
+  updateDayProgress(
+    now
+  );
+
+}
+
+
+/* ============================================================
+   DAY PROGRESS
+============================================================ */
+
+function updateDayProgress(now) {
+
+  const start =
+    new Date(now);
+
+  start.setHours(
+    0,
+    0,
+    0,
+    0
+  );
+
+
+  const end =
+    new Date(now);
+
+  end.setHours(
+    24,
+    0,
+    0,
+    0
+  );
+
+
+  const total =
+    end - start;
+
+
+  const elapsed =
+    now - start;
+
+
+  const percentage =
+    Math.min(
+      100,
+      Math.max(
+        0,
+        (elapsed / total) * 100
+      )
+    );
+
+
+  const degrees =
+    percentage * 3.6;
+
+
+  els.dayProgress.textContent =
+    `${Math.floor(percentage)}%`;
+
+
+  els.dayRing.style.background =
+    `conic-gradient(
+      var(--accent) ${degrees}deg,
+      rgba(102,227,255,.12) ${degrees}deg
+    )`;
+
+}
+
+
+/* ============================================================
+   ADD ACTIVITY
+============================================================ */
+
+function addActivity() {
+
+  const activity =
+    els.activityInput.value.trim();
+
+
+  const note =
+    els.noteInput.value.trim();
+
+
+  if (!activity) {
+
+    showToast(
+      "Enter an activity first.",
+      "!"
+    );
+
+    els.activityInput.focus();
+
+    return;
+
+  }
+
+
+  const now =
+    new Date();
+
+
+  const entry = {
+
+    id:
+      createId(),
+
+    date:
+      getDateKey(now),
+
+    timestamp:
+      now.toISOString(),
+
+    time:
+      now.toLocaleTimeString(
+        [],
+        {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }
+      ),
+
+    activity,
+
+    note,
+
+    category:
+      detectCategory(activity)
+
+  };
+
+
+  state.activities.push(
+    entry
+  );
+
+
+  state.activities.sort(
+    (a, b) =>
+      new Date(a.timestamp) -
+      new Date(b.timestamp)
+  );
+
+
+  saveState();
+
+  renderAll();
+
+  clearInputs();
+
+  showToast(
+    "Activity recorded.",
+    "✓"
+  );
+
+}
+
+
+/* ============================================================
+   CATEGORY DETECTION
+============================================================ */
+
+function detectCategory(activity) {
+
+  const text =
+    activity.toLowerCase();
+
+
+  const categories = {
+
+    Work: [
+      "work",
+      "job",
+      "office",
+      "company",
+      "meeting",
+      "shift",
+      "supervisor"
+    ],
+
+    Study: [
+      "study",
+      "learn",
+      "learning",
+      "course",
+      "class",
+      "exam",
+      "practice",
+      "python",
+      "javascript",
+      "coding"
+    ],
+
+    Project: [
+      "project",
+      "build",
+      "develop",
+      "development",
+      "code",
+      "programming"
+    ],
+
+    Exercise: [
+      "gym",
+      "workout",
+      "exercise",
+      "running",
+      "walk",
+      "walking"
+    ],
+
+    Travel: [
+      "travel",
+      "bus",
+      "train",
+      "journey",
+      "drive"
+    ],
+
+    Personal: [
+      "family",
+      "friend",
+      "shopping",
+      "food",
+      "sleep",
+      "rest"
+    ]
+
+  };
+
+
+  for (
+    const [category, keywords]
+    of Object.entries(categories)
+  ) {
+
+    if (
+      keywords.some(
+        keyword =>
+          text.includes(keyword)
+      )
+    ) {
+
+      return category;
+
+    }
+
+  }
+
+
+  return "Other";
+
+}
+
+
+/* ============================================================
+   CLEAR INPUT
+============================================================ */
+
+function clearInputs() {
+
+  els.activityInput.value =
+    "";
+
+  els.noteInput.value =
+    "";
+
+  els.activityInput.focus();
+
+}
+
+
+/* ============================================================
+   RENDER EVERYTHING
+============================================================ */
+
+function renderAll() {
+
+  renderTimeline();
+
+  renderMetrics();
+
+  renderAnalytics();
+
+  renderSummary();
+
+  renderHistory();
+
+}
+
+
+/* ============================================================
+   TIMELINE
+============================================================ */
+
+function renderTimeline() {
+
+  const activities =
+    getCurrentDayActivities();
+
+
+  els.timelineCount.textContent =
+    `${activities.length} RECORD${activities.length === 1 ? "" : "S"}`;
+
+
+  if (
+    activities.length === 0
+  ) {
+
+    els.timeline.innerHTML = `
+
+      <div class="empty-state">
+
+        <div class="empty-icon">
+          ◌
+        </div>
+
+        <h4>
+          No activities recorded
+        </h4>
+
+        <p>
+          Add your first activity to begin today's timeline.
+        </p>
+
+      </div>
+
+    `;
+
+    return;
+
+  }
+
+
+  els.timeline.innerHTML =
+    activities
+      .map(
+        activity =>
+          createTimelineHTML(
+            activity
+          )
+      )
+      .join("");
+
+
+  els.timeline
+    .querySelectorAll(
+      ".delete-entry"
+    )
+    .forEach(
+      button => {
+
+        button.addEventListener(
+          "click",
+          () =>
+            deleteActivity(
+              button.dataset.id
+            )
+        );
+
+      }
+    );
+
+}
+
+
+/* ============================================================
+   TIMELINE ITEM
+============================================================ */
+
+function createTimelineHTML(
+  activity
+) {
+
+  const safeActivity =
+    escapeHTML(
+      activity.activity
+    );
+
+
+  const safeNote =
+    escapeHTML(
+      activity.note || ""
+    );
+
+
+  const safeCategory =
+    escapeHTML(
+      activity.category
+    );
+
+
+  return `
+
+    <article class="timeline-item">
+
+      <div class="timeline-time">
+        ${escapeHTML(activity.time)}
+      </div>
+
+      <div class="timeline-activity">
+        ${safeActivity}
+      </div>
+
+      ${
+        safeNote
+          ? `
+            <div class="timeline-note">
+              ${safeNote}
+            </div>
+          `
+          : ""
+      }
+
+      <div class="timeline-meta">
+
+        <span>
+          ${safeCategory}
+        </span>
+
+        <button
+          class="delete-entry"
+          type="button"
+          data-id="${escapeHTML(activity.id)}"
+          title="Delete activity"
+          aria-label="Delete activity"
+        >
+          ×
+        </button>
+
+      </div>
+
+    </article>
+
+  `;
+
+}
+
+
+/* ============================================================
+   DELETE ACTIVITY
+============================================================ */
+
+function deleteActivity(id) {
+
+  state.activities =
+    state.activities.filter(
+      activity =>
+        activity.id !== id
+    );
+
+
+  saveState();
+
+  renderAll();
+
+  showToast(
+    "Activity removed.",
+    "−"
+  );
+
+}
+
+
+/* ============================================================
+   METRICS
+============================================================ */
+
+function renderMetrics() {
+
+  const activities =
+    getCurrentDayActivities();
+
+
+  const durations =
+    calculateDurations(
+      activities
+    );
+
+
+  const totalMinutes =
+    durations.reduce(
+      (sum, duration) =>
+        sum + duration,
+      0
+    );
+
+
+  const categories =
+    new Set(
+      activities.map(
+        activity =>
+          activity.category
+      )
+    );
+
+
+  els.activityCount.textContent =
+    activities.length;
+
+
+  els.timeLogged.textContent =
+    formatDuration(
+      totalMinutes
+    );
+
+
+  els.categoryCount.textContent =
+    categories.size;
+
+
+  els.statusText.textContent =
+    "ACTIVE";
+
+}
+
+
+/* ============================================================
+   CALCULATE DURATIONS
+============================================================ */
+
+function calculateDurations(
+  activities
+) {
+
+  if (
+    activities.length === 0
+  ) {
+
+    return [];
+
+  }
+
+
+  const durations = [];
+
+
+  for (
+    let i = 0;
+    i < activities.length;
+    i++
+  ) {
+
+    const current =
+      new Date(
+        activities[i].timestamp
+      );
+
+
+    const next =
+      activities[i + 1]
+        ? new Date(
+            activities[i + 1].timestamp
+          )
+        : new Date();
+
+
+    let minutes =
+      (next - current) /
+      60000;
+
+
+    /*
+      Prevent one activity from
+      consuming an unrealistic amount
+      of time.
+
+      Maximum single inferred session:
+      12 hours.
+    */
+
+    minutes =
+      Math.max(
+        0,
+        Math.min(
+          minutes,
+          720
+        )
+      );
+
+
+    durations.push(
+      minutes
+    );
+
+  }
+
+
+  return durations;
+
+}
+
+
+/* ============================================================
+   ANALYTICS
+============================================================ */
+
+function renderAnalytics() {
+
+  drawChart();
+
+}
+
+
+/* ============================================================
+   DRAW DONUT CHART
+============================================================ */
+
+function drawChart() {
+
+  const canvas =
+    els.dailyChart;
+
+
+  if (!canvas) {
+    return;
+  }
+
+
+  const rect =
+    canvas.getBoundingClientRect();
+
+
+  const size =
+    Math.max(
+      200,
+      Math.floor(
+        Math.min(
+          rect.width,
+          rect.height
+        )
+      )
+    );
+
+
+  const dpr =
+    window.devicePixelRatio ||
+    1;
+
+
+  canvas.width =
+    size * dpr;
+
+
+  canvas.height =
+    size * dpr;
+
+
+  canvas.style.width =
+    `${size}px`;
+
+
+  canvas.style.height =
+    `${size}px`;
+
+
+  const ctx =
+    canvas.getContext("2d");
+
+
+  ctx.scale(
+    dpr,
+    dpr
+  );
+
+
+  const activities =
+    getCurrentDayActivities();
+
+
+  const totals =
+    aggregateByCategory(
+      activities
+    );
+
+
+  const entries =
+    Object.entries(totals)
+      .filter(
+        ([, value]) =>
+          value > 0
+      );
+
+
+  const center =
+    size / 2;
+
+
+  const radius =
+    size * .35;
+
+
+  const lineWidth =
+    size * .11;
+
+
+  /*
+    Background ring
+  */
+
+  ctx.beginPath();
+
+  ctx.arc(
+    center,
+    center,
+    radius,
+    0,
+    Math.PI * 2
+  );
+
+  ctx.strokeStyle =
+    "rgba(255,255,255,.055)";
+
+  ctx.lineWidth =
+    lineWidth;
+
+  ctx.stroke();
+
+
+  if (
+    entries.length === 0
+  ) {
+
+    els.chartTotal.textContent =
+      "0";
+
+    els.legend.innerHTML =
+      `<div class="empty-history">
+        Waiting for activity data...
+      </div>`;
+
+    return;
+
+  }
+
+
+  const total =
+    entries.reduce(
+      (sum, [, value]) =>
+        sum + value,
+      0
+    );
+
+
+  let angle =
+    -Math.PI / 2;
+
+
+  entries.forEach(
+    ([category, value], index) => {
+
+      const slice =
+        (value / total) *
+        Math.PI *
+        2;
+
+
+      ctx.beginPath();
+
+      ctx.arc(
+        center,
+        center,
+        radius,
+        angle,
+        angle + slice
+      );
+
+
+      ctx.strokeStyle =
+        getChartColor(
+          index
+        );
+
+
+      ctx.lineWidth =
+        lineWidth;
+
+
+      ctx.lineCap =
+        "round";
+
+
+      ctx.stroke();
+
+
+      angle += slice;
+
+    }
+  );
+
+
+  els.chartTotal.textContent =
+    Math.round(total);
+
+
+  renderLegend(
+    entries,
+    total
+  );
+
+}
+
+
+/* ============================================================
+   AGGREGATE CATEGORIES
+============================================================ */
+
+function aggregateByCategory(
+  activities
+) {
+
+  const durations =
+    calculateDurations(
+      activities
+    );
+
+
+  const totals = {};
+
+
+  activities.forEach(
+    (activity, index) => {
+
+      const category =
+        activity.category ||
+        "Other";
+
+
+      if (
+        !totals[category]
+      ) {
+
+        totals[category] =
+          0;
+
+      }
+
+
+      totals[category] +=
+        durations[index] || 0;
+
+    }
+  );
+
+
+  return totals;
+
+}
+
+
+/* ============================================================
+   CHART COLORS
+============================================================ */
+
+function getChartColor(index) {
+
+  const colors = [
+
+    "#66e3ff",
+    "#8b7cff",
+    "#61f2a2",
+    "#ffd166",
+    "#ff6685",
+    "#c58cff",
+    "#72a7ff",
+    "#ff9f68"
+
+  ];
+
+
+  return colors[
+    index % colors.length
+  ];
+
+}
+
+
+/* ============================================================
+   LEGEND
+============================================================ */
+
+function renderLegend(
+  entries,
+  total
+) {
+
+  els.legend.innerHTML =
+    entries
+      .map(
+        ([category, value], index) => {
+
+          const percentage =
+            total > 0
+              ? (
+                  value / total
+                ) * 100
+              : 0;
+
+
+          return `
+
+            <div class="legend-item">
+
+              <div class="legend-left">
+
+                <span
+                  class="legend-color"
+                  style="
+                    background:${getChartColor(index)};
+                    box-shadow:
+                    0 0 10px ${getChartColor(index)};
+                  "
+                ></span>
+
+                <span class="legend-name">
+                  ${escapeHTML(category)}
+                </span>
+
+              </div>
+
+              <span class="legend-value">
+                ${formatDuration(value)}
+                • ${percentage.toFixed(0)}%
+              </span>
+
+            </div>
+
+          `;
+
+        }
+      )
+      .join("");
+
+}
+
+
+/* ============================================================
+   SUMMARY
+============================================================ */
+
+function renderSummary() {
+
+  const activities =
+    getCurrentDayActivities();
+
+
+  if (
+    activities.length === 0
+  ) {
+
+    els.firstActivity.textContent =
+      "—";
+
+    els.lastActivity.textContent =
+      "—";
+
+    els.longestSession.textContent =
+      "—";
+
+    els.recordDensity.textContent =
+      "—";
+
+    return;
+
+  }
+
+
+  els.firstActivity.textContent =
+    activities[0].time;
+
+
+  els.lastActivity.textContent =
+    activities[
+      activities.length - 1
+    ].time;
+
+
+  const durations =
+    calculateDurations(
+      activities
+    );
+
+
+  const longest =
+    Math.max(
+      ...durations
+    );
+
+
+  els.longestSession.textContent =
+    formatDuration(
+      longest
+    );
+
+
+  const first =
+    new Date(
+      activities[0].timestamp
+    );
+
+
+  const elapsed =
+    Math.max(
+      1,
+      (Date.now() - first.getTime())
+      / 60000
+    );
+
+
+  const density =
+    activities.length /
+    elapsed;
+
+
+  els.recordDensity.textContent =
+    `${density.toFixed(1)}/h`;
+
+}
+
+
+/* ============================================================
+   HISTORY
+============================================================ */
+
+function renderHistory() {
+
+  const history =
+    [...state.history]
+      .sort(
+        (a, b) =>
+          b.date.localeCompare(
+            a.date
+          )
+      );
+
+
+  els.historyCount.textContent =
+    `${history.length} DAY${history.length === 1 ? "" : "S"}`;
+
+
+  if (
+    history.length === 0
+  ) {
+
+    els.historyList.innerHTML = `
+
+      <div class="empty-history">
+        No completed days yet.
+      </div>
+
+    `;
+
+    return;
+
+  }
+
+
+  els.historyList.innerHTML =
+    history
+      .map(
+        day =>
+          createHistoryHTML(day)
+      )
+      .join("");
+
+
+  els.historyList
+    .querySelectorAll(
+      "[data-export-date]"
+    )
+    .forEach(
+      button => {
+
+        button.addEventListener(
+          "click",
+          () =>
+            exportHistoryDay(
+              button.dataset.exportDate,
+              "json"
+            )
+        );
+
+      }
+    );
+
+
+  els.historyList
+    .querySelectorAll(
+      "[data-csv-date]"
+    )
+    .forEach(
+      button => {
+
+        button.addEventListener(
+          "click",
+          () =>
+            exportHistoryDay(
+              button.dataset.csvDate,
+              "csv"
+            )
+        );
+
+      }
+    );
+
+}
+
+
+/* ============================================================
+   HISTORY HTML
+============================================================ */
+
+function createHistoryHTML(
+  day
+) {
+
+  const count =
+    Array.isArray(day.activities)
+      ? day.activities.length
+      : 0;
+
+
+  const total =
+    calculateDurations(
+      day.activities || []
+    )
+      .reduce(
+        (sum, duration) =>
+          sum + duration,
+        0
+      );
+
+
+  const date =
+    formatDateKey(
+      day.date
+    );
+
+
+  return `
+
+    <article class="history-card">
+
+      <div>
+
+        <div class="history-date">
+          ${escapeHTML(date)}
+        </div>
+
+        <div class="history-details">
+          ${count} record${count === 1 ? "" : "s"}
+          •
+          ${formatDuration(total)}
+          •
+          ${day.archived ? "ARCHIVED" : "LOCAL"}
+        </div>
+
+      </div>
+
+
+      <div class="history-actions">
+
+        <button
+          class="history-button"
+          type="button"
+          data-export-date="${escapeHTML(day.date)}"
+        >
+          JSON
+        </button>
+
+        <button
+          class="history-button"
+          type="button"
+          data-csv-date="${escapeHTML(day.date)}"
+        >
+          CSV
+        </button>
+
+      </div>
+
+    </article>
+
+  `;
+
+}
+
+
+/* ============================================================
+   DATE ROLLOVER
+============================================================ */
+
+async function checkForDateChange() {
+
+  const today =
+    getDateKey(
+      new Date()
+    );
+
+
+  if (
+    today ===
+    state.currentDateKey
+  ) {
+
+    return;
+
+  }
+
+
+  await handleDayRollover(
+    state.currentDateKey,
+    today
+  );
+
+}
+
+
+/* ============================================================
+   HANDLE DAY ROLLOVER
+============================================================ */
+
+async function handleDayRollover(
+  oldDate,
+  newDate
+) {
+
+  if (
+    !oldDate ||
+    oldDate === newDate
+  ) {
+
+    state.currentDateKey =
+      newDate;
+
+    return;
+
+  }
+
+
+  const oldActivities =
+    state.activities.filter(
+      activity =>
+        activity.date === oldDate
+    );
+
+
+  if (
+    oldActivities.length > 0
+  ) {
+
+    const archiveEntry = {
+
+      date:
+        oldDate,
+
+      activities:
+        oldActivities,
+
+      archived:
+        false,
+
+      archivedAt:
+        null
+
+    };
+
+
+    upsertHistory(
+      archiveEntry
+    );
+
+
+    /*
+      Attempt automatic filesystem
+      archive when permission already
+      exists.
+    */
+
+    try {
+
+      if (
+        state.archiveDirectoryHandle
+      ) {
+
+        await archiveDayToFolder(
+          archiveEntry
+        );
+
+        archiveEntry.archived =
+          true;
+
+        archiveEntry.archivedAt =
+          new Date().toISOString();
+
+        upsertHistory(
+          archiveEntry
+        );
+
+      }
+
+    } catch (error) {
+
+      console.warn(
+        "Automatic archive failed:",
+        error
+      );
+
+    }
+
+  }
+
+
+  state.activities =
+    state.activities.filter(
+      activity =>
+        activity.date === newDate
+    );
+
+
+  state.currentDateKey =
+    newDate;
+
+
+  saveState();
+
+  renderAll();
+
+
+  showToast(
+    `New day detected: ${formatDateKey(newDate)}`,
+    "◷"
+  );
+
+}
+
+
+/* ============================================================
+   HISTORY UPSERT
+============================================================ */
+
+function upsertHistory(
+  entry
+) {
+
+  const index =
+    state.history.findIndex(
+      item =>
+        item.date === entry.date
+    );
+
+
+  if (
+    index >= 0
+  ) {
+
+    state.history[index] =
+      {
+        ...state.history[index],
+        ...entry
+      };
+
+  } else {
+
+    state.history.push(
+      entry
+    );
+
+  }
+
+}
+
+
+/* ============================================================
+   FILE SYSTEM ACCESS API
+============================================================ */
+
+async function connectArchiveFolder() {
+
+  if (
+    !("showDirectoryPicker" in window)
+  ) {
+
+    showToast(
+      "This browser does not support folder access.",
+      "!"
+    );
+
+    return;
+
+  }
+
+
+  try {
+
+    const handle =
+      await window.showDirectoryPicker(
+        {
+          mode: "readwrite"
+        }
+      );
+
+
+    state.archiveDirectoryHandle =
+      handle;
+
+
+    await saveArchiveHandle(
+      handle
+    );
+
+
+    updateArchiveUI();
+
+    showToast(
+      "Archive folder connected.",
+      "✓"
+    );
+
+
+  } catch (error) {
+
+    if (
+      error.name !==
+      "AbortError"
+    ) {
+
+      console.error(
+        error
+      );
+
+      showToast(
+        "Could not connect folder.",
+        "!"
+      );
+
+    }
+
+  }
+
+}
+
+
+/* ============================================================
+   RESTORE DIRECTORY HANDLE
+============================================================ */
+
+async function restoreArchiveHandle() {
+
+  /*
+    IndexedDB is intentionally used
+    for FileSystemDirectoryHandle.
+  */
+
+  try {
+
+    const handle =
+      await getArchiveHandle();
+
+
+    if (
+      !handle
+    ) {
+
+      return;
+
+    }
+
+
+    const permission =
+      await verifyPermission(
+        handle
+      );
+
+
+    if (
+      permission
+    ) {
+
+      state.archiveDirectoryHandle =
+        handle;
+
+      updateArchiveUI();
+
+    }
+
+  } catch (error) {
+
+    console.warn(
+      "Could not restore archive handle.",
+      error
+    );
+
+  }
+
+}
+
+
+/* ============================================================
+   VERIFY FILESYSTEM PERMISSION
+============================================================ */
+
+async function verifyPermission(
+  handle
+) {
+
+  if (
+    !handle
+  ) {
+
+    return false;
+
+  }
+
+
+  try {
+
+    const options = {
+      mode: "readwrite"
+    };
+
+
+    if (
+      (await handle.queryPermission(
+        options
+      )) === "granted"
+    ) {
+
+      return true;
+
+    }
+
+
+    if (
+      (await handle.requestPermission(
+        options
+      )) === "granted"
+    ) {
+
+      return true;
+
+    }
+
+  } catch (error) {
+
+    console.warn(
+      error
+    );
+
+  }
+
+
+  return false;
+
+}
+
+
+/* ============================================================
+   ARCHIVE DAY
+============================================================ */
+
+async function archiveDayToFolder(
+  day
+) {
+
+  const root =
+    state.archiveDirectoryHandle;
+
+
+  if (
+    !root
+  ) {
+
+    throw new Error(
+      "Archive folder is not connected."
+    );
+
+  }
+
+
+  const parts =
+    day.date.split("-");
+
+
+  const year =
+    parts[0];
+
+
+  const month =
+    parts[1];
+
+
+  const dayNumber =
+    parts[2];
+
+
+  const yearDir =
+    await root.getDirectoryHandle(
+      year,
+      {
+        create: true
+      }
+    );
+
+
+  const monthDir =
+    await yearDir.getDirectoryHandle(
+      month,
+      {
+        create: true
+      }
+    );
+
+
+  const dayDir =
+    await monthDir.getDirectoryHandle(
+      dayNumber,
+      {
+        create: true
+      }
+    );
+
+
+  const payload = {
+
+    application:
+      "LifeTime Tracker AI",
+
+    version:
+      VERSION,
+
+    date:
+      day.date,
+
+    archivedAt:
+      new Date().toISOString(),
+
+    activities:
+      day.activities,
+
+    statistics:
+      calculateDayStatistics(
+        day.activities
+      )
+
+  };
+
+
+  const json =
+    JSON.stringify(
+      payload,
+      null,
+      2
+    );
+
+
+  const fileHandle =
+    await dayDir.getFileHandle(
+      "timeline.json",
+      {
+        create: true
+      }
+    );
+
+
+  const writable =
+    await fileHandle.createWritable();
+
+
+  await writable.write(
+    json
+  );
+
+
+  await writable.close();
+
+
+  /*
+    Also create a CSV file.
+  */
+
+  const csvHandle =
+    await dayDir.getFileHandle(
+      "timeline.csv",
+      {
+        create: true
+      }
+    );
+
+
+  const csvWritable =
+    await csvHandle.createWritable();
+
+
+  await csvWritable.write(
+    activitiesToCSV(
+      day.activities
+    )
+  );
+
+
+  await csvWritable.close();
+
+
+  return true;
+
+}
+
+
+/* ============================================================
+   CALCULATE DAY STATISTICS
+============================================================ */
+
+function calculateDayStatistics(
+  activities
+) {
+
+  const durations =
+    calculateDurations(
+      activities
+    );
+
+
+  const total =
+    durations.reduce(
+      (sum, value) =>
+        sum + value,
+      0
+    );
+
+
+  const categories =
+    new Set(
+      activities.map(
+        item =>
+          item.category
+      )
+    );
+
+
+  return {
+
+    activityCount:
+      activities.length,
+
+    totalMinutes:
+      Number(
+        total.toFixed(2)
+      ),
+
+    categoryCount:
+      categories.size,
+
+    firstActivity:
+      activities[0]?.timestamp ||
+      null,
+
+    lastActivity:
+      activities[
+        activities.length - 1
+      ]?.timestamp ||
+      null
+
+  };
+
+}
+
+
+/* ============================================================
+   EXPORT CURRENT DAY
+============================================================ */
+
+function exportCurrentDay(
+  type
+) {
+
+  const activities =
+    getCurrentDayActivities();
+
+
+  const date =
+    state.currentDateKey;
+
+
+  if (
+    type === "csv"
+  ) {
+
+    downloadTextFile(
+      `lifetime-${date}.csv`,
+      activitiesToCSV(
+        activities
+      ),
+      "text/csv"
+    );
+
+  } else {
+
+    const payload = {
+
+      application:
+        "LifeTime Tracker AI",
+
+      version:
+        VERSION,
+
+      date,
+
+      exportedAt:
+        new Date().toISOString(),
+
+      statistics:
+        calculateDayStatistics(
+          activities
+        ),
+
+      activities
+
+    };
+
+
+    downloadTextFile(
+      `lifetime-${date}.json`,
+      JSON.stringify(
+        payload,
+        null,
+        2
+      ),
+      "application/json"
+    );
+
+  }
+
+
+  showToast(
+    "Current day exported.",
+    "↓"
+  );
+
+}
+
+
+/* ============================================================
+   EXPORT HISTORY DAY
+============================================================ */
+
+function exportHistoryDay(
+  date,
+  type
+) {
+
+  const day =
+    state.history.find(
+      item =>
+        item.date === date
+    );
+
+
+  if (
+    !day
+  ) {
+
+    showToast(
+      "History entry not found.",
+      "!"
+    );
+
+    return;
+
+  }
+
+
+  if (
+    type === "csv"
+  ) {
+
+    downloadTextFile(
+      `lifetime-${date}.csv`,
+      activitiesToCSV(
+        day.activities
+      ),
+      "text/csv"
+    );
+
+  } else {
+
+    downloadTextFile(
+      `lifetime-${date}.json`,
+      JSON.stringify(
+        day,
+        null,
+        2
+      ),
+      "application/json"
+    );
+
+  }
+
+
+  showToast(
+    "Archived day exported.",
+    "↓"
+  );
+
+}
+
+
+/* ============================================================
+   CSV
+============================================================ */
+
+function activitiesToCSV(
+  activities
+) {
+
+  const header = [
+    "Date",
+    "Time",
+    "Timestamp",
+    "Activity",
+    "Notes",
+    "Category"
+  ];
+
+
+  const rows =
+    activities.map(
+      activity => [
+
+        activity.date,
+
+        activity.time,
+
+        activity.timestamp,
+
+        activity.activity,
+
+        activity.note || "",
+
+        activity.category || "Other"
+
+      ]
+    );
+
+
+  return [
+    header,
+    ...rows
+  ]
+    .map(
+      row =>
+        row
+          .map(
+            value =>
+              csvEscape(value)
+          )
+          .join(",")
+    )
+    .join("\n");
+
+}
+
+
+/* ============================================================
+   CSV ESCAPE
+============================================================ */
+
+function csvEscape(
+  value
+) {
+
+  const text =
+    String(
+      value ?? ""
+    );
+
+
+  if (
+    /[",\n]/.test(text)
+  ) {
+
+    return `"${text.replace(
+      /"/g,
+      '""'
+    )}"`;
+
+  }
+
+
+  return text;
+
+}
+
+
+/* ============================================================
+   DOWNLOAD FILE
+============================================================ */
+
+function downloadTextFile(
+  filename,
+  content,
+  mime
+) {
+
+  const blob =
+    new Blob(
+      [content],
+      {
+        type:
+          `${mime};charset=utf-8`
+      }
+    );
+
+
+  const url =
+    URL.createObjectURL(
+      blob
+    );
+
+
+  const anchor =
+    document.createElement(
+      "a"
+    );
+
+
+  anchor.href =
+    url;
+
+  anchor.download =
+    filename;
+
+  document.body.appendChild(
+    anchor
+  );
+
+  anchor.click();
+
+  anchor.remove();
+
+
+  setTimeout(
+    () =>
+      URL.revokeObjectURL(
+        url
+      ),
+    1000
+  );
+
+}
+
+
+/* ============================================================
+   LOCAL STORAGE
+============================================================ */
+
+function saveState() {
+
+  const data = {
+
+    version:
+      VERSION,
+
+    currentDateKey:
+      state.currentDateKey,
+
+    activities:
+      state.activities,
+
+    history:
+      state.history,
+
+    savedAt:
+      new Date().toISOString()
+
+  };
+
+
+  try {
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(data)
+    );
+
+
+    els.lastSaved.textContent =
+      `Saved ${new Date().toLocaleTimeString(
+        [],
+        {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }
+      )}`;
+
+  } catch (error) {
+
+    console.error(
+      "Save failed:",
+      error
+    );
+
+    showToast(
+      "Local save failed.",
+      "!"
+    );
+
+  }
+
+}
+
+
+/* ============================================================
+   LOAD STATE
+============================================================ */
+
+function loadState() {
+
+  try {
+
+    const raw =
+      localStorage.getItem(
+        STORAGE_KEY
+      );
+
+
+    if (
+      !raw
+    ) {
+
+      return;
+
+    }
+
+
+    const data =
+      JSON.parse(
+        raw
+      );
+
+
+    if (
+      Array.isArray(
+        data.activities
+      )
+    ) {
+
+      state.activities =
+        data.activities;
+
+    }
+
+
+    if (
+      Array.isArray(
+        data.history
+      )
+    ) {
+
+      state.history =
+        data.history;
+
+    }
+
+
+    if (
+      data.currentDateKey
+    ) {
+
+      state.currentDateKey =
+        data.currentDateKey;
+
+    }
+
+  } catch (error) {
+
+    console.error(
+      "Could not load saved state:",
+      error
+    );
+
+  }
+
+}
+
+
+/* ============================================================
+   INDEXEDDB — DIRECTORY HANDLE STORAGE
+============================================================ */
+
+function openArchiveDB() {
+
+  return new Promise(
+    (resolve, reject) => {
+
+      const request =
+        indexedDB.open(
+          "LifeTimeTrackerDB",
+          1
+        );
+
+
+      request.onupgradeneeded =
+        event => {
+
+          const db =
+            event.target.result;
+
+
+          if (
+            !db.objectStoreNames.contains(
+              "handles"
+            )
+          ) {
+
+            db.createObjectStore(
+              "handles"
+            );
+
+          }
+
+        };
+
+
+      request.onsuccess =
+        () =>
+          resolve(
+            request.result
+          );
+
+
+      request.onerror =
+        () =>
+          reject(
+            request.error
+          );
+
+    }
+  );
+
+}
+
+
+async function saveArchiveHandle(
+  handle
+) {
+
+  const db =
+    await openArchiveDB();
+
+
+  return new Promise(
+    (resolve, reject) => {
+
+      const transaction =
+        db.transaction(
+          "handles",
+          "readwrite"
+        );
+
+
+      transaction
+        .objectStore("handles")
+        .put(
+          handle,
+          ARCHIVE_HANDLE_KEY
+        );
+
+
+      transaction.oncomplete =
+        () => {
+
+          db.close();
+
+          resolve();
+
+        };
+
+
+      transaction.onerror =
+        () => {
+
+          db.close();
+
+          reject(
+            transaction.error
+          );
+
+        };
+
+    }
+  );
+
+}
+
+
+async function getArchiveHandle() {
+
+  const db =
+    await openArchiveDB();
+
+
+  return new Promise(
+    (resolve, reject) => {
+
+      const transaction =
+        db.transaction(
+          "handles",
+          "readonly"
+        );
+
+
+      const request =
+        transaction
+          .objectStore("handles")
+          .get(
+            ARCHIVE_HANDLE_KEY
+          );
+
+
+      request.onsuccess =
+        () => {
+
+          db.close();
+
+          resolve(
+            request.result
+          );
+
+        };
+
+
+      request.onerror =
+        () => {
+
+          db.close();
+
+          reject(
+            request.error
+          );
+
+        };
+
+    }
+  );
+
+}
+
+
+/* ============================================================
+   ARCHIVE UI
+============================================================ */
+
+function updateArchiveUI() {
+
+  if (
+    state.archiveDirectoryHandle
+  ) {
+
+    els.folderStatus.textContent =
+      "ARCHIVE CONNECTED";
+
+
+    els.folderStatus.className =
+      "archive-status connected";
+
+
+    els.archiveTitle.textContent =
+      `Connected: ${state.archiveDirectoryHandle.name}`;
+
+
+    els.archiveDescription.textContent =
+      "Automatic year/month/day archival is enabled when browser permissions remain available.";
+
+
+    els.connectFolderBtn.textContent =
+      "📁 RECONNECT ARCHIVE FOLDER";
+
+  } else {
+
+    els.folderStatus.textContent =
+      "FOLDER NOT CONNECTED";
+
+
+    els.folderStatus.className =
+      "archive-status disconnected";
+
+
+    els.archiveTitle.textContent =
+      "Connect your LifeTime Tracker folder";
+
+
+    els.archiveDescription.textContent =
+      "Grant folder permission once. The application can then create date-based archives when supported by your browser.";
+
+  }
+
+}
+
+
+/* ============================================================
+   VISIBILITY
+============================================================ */
+
+function handleVisibilityChange() {
+
+  if (
+    !document.hidden
+  ) {
+
+    updateClock();
+
+    checkForDateChange();
+
+    renderAll();
+
+  }
+
+}
+
+
+/* ============================================================
+   CURRENT DAY FILTER
+============================================================ */
+
+function getCurrentDayActivities() {
+
+  return state.activities
+    .filter(
+      activity =>
+        activity.date ===
+        state.currentDateKey
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.timestamp) -
+        new Date(b.timestamp)
+    );
+
+}
+
+
+/* ============================================================
+   UTILITIES
+============================================================ */
+
+function getDateKey(
+  date
+) {
+
+  const year =
+    date.getFullYear();
+
+
+  const month =
+    String(
+      date.getMonth() + 1
+    ).padStart(
+      2,
+      "0"
+    );
+
+
+  const day =
+    String(
+      date.getDate()
+    ).padStart(
+      2,
+      "0"
+    );
+
+
+  return `${year}-${month}-${day}`;
+
+}
+
+
+/* ============================================================
+   FORMAT DATE
+============================================================ */
+
+function formatDateKey(
+  key
+) {
+
+  if (
+    !key
+  ) {
+
+    return "Unknown date";
+
+  }
+
+
+  const [
+    year,
+    month,
+    day
+  ] =
+    key.split("-");
+
+
+  const date =
+    new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day)
+    );
+
+
+  return new Intl.DateTimeFormat(
+    undefined,
+    {
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric"
+    }
+  ).format(date);
+
+}
+
+
+/* ============================================================
+   FORMAT DURATION
+============================================================ */
+
+function formatDuration(
+  minutes
+) {
+
+  if (
+    !Number.isFinite(minutes) ||
+    minutes <= 0
+  ) {
+
+    return "0m";
+
+  }
+
+
+  const rounded =
+    Math.round(
+      minutes
+    );
+
+
+  const hours =
+    Math.floor(
+      rounded / 60
+    );
+
+
+  const mins =
+    rounded % 60;
+
+
+  if (
+    hours === 0
+  ) {
+
+    return `${mins}m`;
+
+  }
+
+
+  if (
+    mins === 0
+  ) {
+
+    return `${hours}h`;
+
+  }
+
+
+  return `${hours}h ${mins}m`;
+
+}
+
+
+/* ============================================================
+   CREATE ID
+============================================================ */
+
+function createId() {
+
+  if (
+    crypto &&
+    typeof crypto.randomUUID ===
+      "function"
+  ) {
+
+    return crypto.randomUUID();
+
+  }
+
+
+  return (
+    Date.now().toString(36) +
+    Math.random()
+      .toString(36)
+      .slice(2)
+  );
+
+}
+
+
+/* ============================================================
+   ESCAPE HTML
+============================================================ */
+
+function escapeHTML(
+  value
+) {
+
+  return String(
+    value ?? ""
+  )
+    .replace(
+      /&/g,
+      "&amp;"
+    )
+    .replace(
+      /</g,
+      "&lt;"
+    )
+    .replace(
+      />/g,
+      "&gt;"
+    )
+    .replace(
+      /"/g,
+      "&quot;"
+    )
+    .replace(
+      /'/g,
+      "&#039;"
+    );
+
+}
+
+
+/* ============================================================
+   DEBOUNCE
+============================================================ */
+
+function debounce(
+  callback,
+  delay
+) {
+
+  let timer;
+
+
+  return (...args) => {
+
+    clearTimeout(
+      timer
+    );
+
+
+    timer =
+      setTimeout(
+        () =>
+          callback(
+            ...args
+          ),
+        delay
+      );
+
+  };
+
+}
+
+
+/* ============================================================
+   TOAST
+============================================================ */
+
+let toastTimer = null;
+
+
+function showToast(
+  message,
+  icon = "✓"
+) {
+
+  els.toastMessage.textContent =
+    message;
+
+
+  els.toastIcon.textContent =
+    icon;
+
+
+  els.toast.classList.add(
+    "show"
+  );
+
+
+  clearTimeout(
+    toastTimer
+  );
+
+
+  toastTimer =
+    setTimeout(
+      () => {
+
+        els.toast.classList.remove(
+          "show"
+        );
+
+      },
+      2500
+    );
+
+}
+
+
+/* ============================================================
+   MODAL SYSTEM
+============================================================ */
+
+let modalAction =
+  null;
+
+
+function openModal(
+  title,
+  message,
+  action
+) {
+
+  els.modalTitle.textContent =
+    title;
+
+
+  els.modalMessage.textContent =
+    message;
+
+
+  modalAction =
+    action;
+
+
+  els.modalOverlay.classList.add(
+    "show"
+  );
+
+
+  els.modalOverlay.setAttribute(
+    "aria-hidden",
+    "false"
+  );
+
+
+  els.modalConfirm.onclick =
+    async () => {
+
+      if (
+        typeof modalAction ===
+        "function"
+      ) {
+
+        await modalAction();
+
+      }
+
+
+      closeModal();
+
+    };
+
+}
+
+
+function closeModal() {
+
+  els.modalOverlay.classList.remove(
+    "show"
+  );
+
+
+  els.modalOverlay.setAttribute(
+    "aria-hidden",
+    "true"
+  );
+
+
+  modalAction =
+    null;
+
+}
+
+
+/* ============================================================
+   DEVELOPMENT SAFETY
+============================================================ */
+
+window.LifeTimeTrackerAI = {
+
+  state,
+
+  saveState,
+
+  renderAll,
+
+  exportCurrentDay,
+
+  archiveDayToFolder
+
+};
+
+
+/* ============================================================
+   END
+============================================================ */
