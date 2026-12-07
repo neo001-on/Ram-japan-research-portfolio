@@ -1,0 +1,72 @@
+// ============================================
+// NEWSAPI MINI PROJECT
+// GET REQUEST #1 — TOP HEADLINES
+// ============================================
+
+// IMPORTANT:
+// Replace YOUR_API_KEY with your NewsAPI key.
+// Do NOT share your real API key publicly.
+
+const API_KEY = "a42270c6f50340c69cf4d27409249489";
+
+async function getTopHeadlines() {
+    console.log("====================================");
+    console.log("NEWSAPI MINI PROJECT");
+    console.log("GET REQUEST #1");
+    console.log("TOP HEADLINES");
+    console.log("====================================\n");
+
+    const url =
+        "https://newsapi.org/v2/top-headlines" +
+        "?country=us" +
+        "&pageSize=5";
+
+    try {
+
+        console.log("Connecting to NewsAPI...\n");
+
+        const response = await fetch(url, {
+            method: "GET",
+            headers: {
+                "X-Api-Key": API_KEY
+            }
+        });
+
+        const data = await response.json();
+
+        console.log("HTTP STATUS:", response.status);
+        console.log("API STATUS:", data.status);
+
+        if (!response.ok) {
+            console.log("\nAPI ERROR:");
+            console.log(data);
+            return;
+        }
+
+        console.log("\nTOTAL RESULTS:", data.totalResults);
+
+        console.log("\n========== HEADLINES ==========\n");
+
+        data.articles.forEach((article, index) => {
+
+            console.log(`${index + 1}. ${article.title}`);
+
+            console.log(`   Source: ${article.source.name}`);
+
+            console.log(`   Published: ${article.publishedAt}`);
+
+            console.log(`   URL: ${article.url}`);
+
+            console.log("--------------------------------");
+        });
+
+        console.log("\nSUCCESS — NewsAPI request completed.");
+
+    } catch (error) {
+
+        console.log("\nCONNECTION ERROR:");
+        console.log(error.message);
+    }
+}
+
+getTopHeadlines();
